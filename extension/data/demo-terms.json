@@ -1,0 +1,892 @@
+{
+ "format": "tb-ai-terms/1",
+ "source": {
+  "id": "demo",
+  "name": "内置演示词条",
+  "version": "2026-10-21",
+  "license": "项目自编演示数据，可随扩展分发",
+  "attribution": ""
+ },
+ "entries": [
+  {
+   "id": "demo-001",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "surgical_instruments"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "手术器械",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "surgical instruments",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "chirurgische Instrumente",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-002",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "surgical_instruments"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "持针器",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "needle holder",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Nadelhalter",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-003",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "surgical_instruments"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "组织镊",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "tissue forceps",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Gewebepinzette",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-004",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "surgical_instruments"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "镊子",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "forceps",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Pinzette",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-005",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "surgical_instruments"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "止血钳",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "hemostatic forceps",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Arterienklemme",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-006",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "surgical_instruments"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "手术剪",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "surgical scissors",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "chirurgische Schere",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-007",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "neurosurgery",
+    "surgical_instruments"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "显微剪",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "micro scissors",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Mikroschere",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-008",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "cardiothoracic"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "胸骨牵开器",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "sternal retractor",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Sternumspreizer",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-009",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "cardiothoracic"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "肋骨撑开器",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "rib spreader",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Rippenspreizer",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-010",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "cardiothoracic"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "主动脉阻断钳",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "aortic clamp",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Aortenklemme",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-011",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "cardiothoracic",
+    "disposables"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "胸腔引流管",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "chest drainage tube",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Thoraxdrainage",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-012",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "neurosurgery"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "脑压板",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "brain spatula",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Hirnspatel",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-013",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "neurosurgery",
+    "surgical_instruments"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "咬骨钳",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "rongeur",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Rongeur",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-014",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "neurosurgery"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "双极电凝镊",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "bipolar forceps",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "bipolare Pinzette",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-015",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "surgical_instruments",
+    "disposables"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "吸引管",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "suction tube",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Saugrohr",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-016",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "disposables"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "引流管",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "drainage tube",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Drainageschlauch",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-017",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "disposables"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "一次性使用",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "single-use",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "zum Einmalgebrauch",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-018",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "disposables"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "无菌",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "sterile",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "steril",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-019",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "business"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "报价",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "quotation",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Angebot",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-020",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "business"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "交货期",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "delivery time",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Lieferzeit",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-021",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "business"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "样品",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "sample",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Muster",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-022",
+   "layer": "curated",
+   "sourceId": "demo",
+   "sourceRef": "",
+   "status": "demo",
+   "domains": [
+    "anatomy",
+    "cardiothoracic"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "心脏",
+      "type": "preferred"
+     }
+    ],
+    "en": [
+     {
+      "text": "heart",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Herz",
+      "type": "preferred"
+     }
+    ]
+   },
+   "notes": "演示词条：常见表达，未经领域审核，不得作为生产术语直接使用。",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21",
+    "reviewer": ""
+   }
+  },
+  {
+   "id": "demo-101",
+   "layer": "curated",
+   "sourceId": "demo",
+   "status": "demo",
+   "domains": [
+    "neurosurgery",
+    "surgical_instruments"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "骨膜剥离子",
+      "type": "preferred"
+     },
+     {
+      "text": "剥离子",
+      "type": "synonym"
+     }
+    ],
+    "en": [
+     {
+      "text": "periosteal elevator",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Raspatorium",
+      "type": "preferred"
+     }
+    ]
+   },
+   "definition": {
+    "zh": "用于剥离骨膜的器械（演示）"
+   },
+   "notes": "演示词条",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21"
+   }
+  },
+  {
+   "id": "demo-102",
+   "layer": "curated",
+   "sourceId": "demo",
+   "status": "demo",
+   "domains": [
+    "neurosurgery"
+   ],
+   "terms": {
+    "zh": [
+     {
+      "text": "神经剥离子",
+      "type": "preferred"
+     },
+     {
+      "text": "剥离子",
+      "type": "synonym"
+     }
+    ],
+    "en": [
+     {
+      "text": "nerve dissector",
+      "type": "preferred"
+     }
+    ],
+    "de": [
+     {
+      "text": "Nervendissektor",
+      "type": "preferred"
+     }
+    ]
+   },
+   "definition": {
+    "zh": "用于分离神经与周围组织的器械（演示）"
+   },
+   "notes": "演示词条",
+   "provenance": {
+    "method": "demo",
+    "date": "2026-10-21"
+   }
+  }
+ ]
+}

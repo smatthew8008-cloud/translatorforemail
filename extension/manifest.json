@@ -1,0 +1,29 @@
+{
+  "manifest_version": 3,
+  "name": "__MSG_extName__",
+  "description": "__MSG_extDescription__",
+  "version": "0.1.0",
+  "default_locale": "zh_CN",
+  "author": "TRANSFOREMAIL",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "tb-ai-bilingual@transforemail.local",
+      "strict_min_version": "153.0"
+    }
+  },
+  "icons": { "32": "icons/icon.svg", "64": "icons/icon.svg" },
+  "background": { "scripts": ["background.js"], "type": "module" },
+  "compose_action": {
+    "default_title": "__MSG_composeActionTitle__",
+    "default_label": "__MSG_composeActionLabel__",
+    "default_icon": "icons/icon.svg"
+  },
+  "message_display_action": {
+    "default_title": "__MSG_messageActionTitle__",
+    "default_label": "__MSG_messageActionLabel__",
+    "default_icon": "icons/icon.svg"
+  },
+  "options_ui": { "page": "ui/options.html", "open_in_tab": true },
+  "permissions": ["compose", "messagesRead", "storage", "unlimitedStorage", "scripting"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]
+}

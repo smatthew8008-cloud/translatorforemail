@@ -1,0 +1,27 @@
+{
+  "out": "data/build/emdn-2026-medtech.json",
+  "rawFile": "data/raw/emdn/2026/EMDN_v2026_EN.xlsx",
+  "rawSha256": "a973dcdd8ae291248c9d06d355d3cc859d89a5584004db9354721c9c596bc1bd",
+  "version": "2026",
+  "totalRows": 8516,
+  "selected": 959,
+  "byRule": {
+    "A03": 32,
+    "A06": 31,
+    "C": 266,
+    "H": 232,
+    "L01": 63,
+    "L11": 26,
+    "L12": 20,
+    "C06": 4,
+    "L02": 11,
+    "L03": 43,
+    "L07": 35,
+    "L08": 21,
+    "L10": 5,
+    "L18": 34,
+    "L21": 1,
+    "N": 65,
+    "T": 70
+  }
+}

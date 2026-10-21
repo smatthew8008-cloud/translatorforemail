@@ -1,0 +1,163 @@
+{
+  "format": "tb-ai-sources/1",
+  "checkedAt": "2026-10-21",
+  "reviewer": "Claude（自动核查，待用户/法务复核）",
+  "statusValues": { "allowed": "允许", "conditional": "有条件", "not_allowed": "不允许", "unconfirmed": "未确认" },
+  "sources": [
+    {
+      "id": "mesh-2026",
+      "name": "NLM MeSH 2026（英文描述符）",
+      "publisher": "U.S. National Library of Medicine",
+      "url": "https://www.nlm.nih.gov/databases/download/mesh.html",
+      "downloadUrl": "https://nlmpubs.nlm.nih.gov/projects/mesh/MESH_FILES/xmlmesh/desc2026.gz",
+      "version": "2026 (desc2026, Last-Modified 2026-08-12)",
+      "languages": ["en"],
+      "format": "XML (gzip), 16,812,612 bytes",
+      "sha256": "ccd4d0d33bebfd4c836a59e7dd0c635b1d4e20c4f5a6abc55e2eb0ba4c8716dd",
+      "downloaded": "2026-10-21",
+      "downloadMethod": "官方 FTP/HTTPS 批量下载，无需登录",
+      "licenseUrl": "https://www.nlm.nih.gov/databases/download/terms_and_conditions_mesh.html",
+      "attribution": "Courtesy of the U.S. National Library of Medicine. MeSH 2026; not endorsed by NLM; may not reflect the most current NLM data.",
+      "license": {
+        "localStorage": { "status": "conditional", "basis": "下载即接受 NLM 条款；条款未限制本地保存" },
+        "internalUse": { "status": "conditional", "basis": "免费使用；须署名、不得暗示 NLM 背书" },
+        "commercial": { "status": "unconfirmed", "basis": "条款未明确提及商业用途，也未禁止" },
+        "modify": { "status": "unconfirmed", "basis": "条款未提及修改；本项目仅做筛选与规范化，原始文件只读保存" },
+        "translate": { "status": "unconfirmed", "basis": "MeSH 翻译文件（MTMS）不适用 NLM 条款，另需许可" },
+        "cloudProcessing": { "status": "unconfirmed", "basis": "条款未提及；默认不把 MeSH 词对发送给云端模型" },
+        "redistribution": { "status": "conditional", "basis": "再分发须保持最新版本或声明非最新版本/注明版本；本项目不随 XPI 分发" },
+        "attribution": { "status": "conditional", "basis": "必须以醒目方式注明 NLM 为来源" },
+        "geo": { "status": "allowed", "basis": "条款未设地域限制" },
+        "account": { "status": "allowed", "basis": "无需账号" },
+        "fee": { "status": "allowed", "basis": "不收取费用" }
+      },
+      "updateFrequency": "年度版本；补充记录工作日更新",
+      "notes": "2026 年起 ASCII 格式停止更新，使用 XML。"
+    },
+    {
+      "id": "mesh-de",
+      "name": "ZB MED 德语 MeSH（双语版）",
+      "publisher": "ZB MED – Informationszentrum Lebenswissenschaften",
+      "url": "https://www.zbmed.de/open-science/terminologien/deutscher-mesh",
+      "downloadUrl": "https://repository.publisso.de/resource/frl%3A6440319",
+      "version": "页面列出 2023 版；更新年度需在下载时确认",
+      "languages": ["de", "en"],
+      "format": "下载时确认",
+      "downloaded": null,
+      "downloadMethod": "存储库启用了 Anubis 反爬虫验证，自动下载未进行（不绕过验证）；需用户在浏览器中手动下载后导入",
+      "licenseUrl": "https://www.zbmed.de/fileadmin/user_upload/Open_Science/MeSH_Download_2021/Nutzungsbedingungen_Deutscher_MeSH_ZB_MED.pdf",
+      "attribution": "Deutscher MeSH, ZB MED – Informationszentrum Lebenswissenschaften, CC BY 4.0（具体署名措辞以使用条件 PDF 为准）",
+      "license": {
+        "localStorage": { "status": "conditional", "basis": "ZB MED 页面：德语词按 CC BY 4.0 提供，须遵守使用条件" },
+        "internalUse": { "status": "conditional", "basis": "CC BY 4.0，须署名" },
+        "commercial": { "status": "conditional", "basis": "CC BY 4.0 允许商业使用，须署名" },
+        "modify": { "status": "conditional", "basis": "CC BY 4.0 允许改编，须注明改动" },
+        "translate": { "status": "conditional", "basis": "CC BY 4.0" },
+        "cloudProcessing": { "status": "conditional", "basis": "CC BY 4.0 未限制处理方式；英文部分仍受 NLM 条款约束" },
+        "redistribution": { "status": "conditional", "basis": "CC BY 4.0 允许再分发，须署名、链接许可、注明改动；本项目暂不随 XPI 分发" },
+        "attribution": { "status": "conditional", "basis": "须署名 ZB MED 并链接 CC BY 4.0" },
+        "geo": { "status": "allowed", "basis": "未见地域限制" },
+        "account": { "status": "unconfirmed", "basis": "页面未提注册；存储库有反爬虫验证" },
+        "fee": { "status": "allowed", "basis": "免费" }
+      },
+      "updateFrequency": "年度",
+      "notes": "使用条件 PDF 正文为压缩字体编码，本次未能机读全文；署名措辞需人工核对 PDF。导入前核对所选年度概念 ID 与 NLM MeSH 2026 是否一致。"
+    },
+    {
+      "id": "emdn-2026",
+      "name": "欧盟 EMDN v2026（英文）",
+      "publisher": "European Commission, DG SANTE",
+      "url": "https://health.ec.europa.eu/medical-devices-topics-interest/european-medical-devices-nomenclature-emdn_en",
+      "downloadUrl": "https://webgate.ec.europa.eu/dyna2/emdn/build/EMDN%20v2026_EN..xlsx",
+      "version": "v2026",
+      "languages": ["en"],
+      "format": "XLSX, 382,642 bytes",
+      "sha256": "a973dcdd8ae291248c9d06d355d3cc859d89a5584004db9354721c9c596bc1bd",
+      "downloaded": "2026-10-21",
+      "downloadMethod": "官方页面公开链接，无需登录",
+      "licenseUrl": "https://commission.europa.eu/legal-notice_en",
+      "attribution": "European Medical Device Nomenclature (EMDN) v2026, © European Union, CC BY 4.0 (Commission reuse policy); modified (filtered) by the user.",
+      "license": {
+        "localStorage": { "status": "conditional", "basis": "欧委会网站默认 CC BY 4.0（“Unless otherwise indicated”）；EMDN 页面称对所有人免费开放" },
+        "internalUse": { "status": "conditional", "basis": "同上，须署名并注明改动" },
+        "commercial": { "status": "conditional", "basis": "CC BY 4.0 允许；EMDN 页面未见单独许可声明，推定适用，需复核" },
+        "modify": { "status": "conditional", "basis": "CC BY 4.0，须注明改动" },
+        "translate": { "status": "conditional", "basis": "CC BY 4.0" },
+        "cloudProcessing": { "status": "conditional", "basis": "CC BY 4.0 未限制处理方式（推定适用）" },
+        "redistribution": { "status": "unconfirmed", "basis": "EMDN 数据未见单独许可声明；暂不随 XPI 分发" },
+        "attribution": { "status": "conditional", "basis": "须注明来源与改动" },
+        "geo": { "status": "allowed", "basis": "未见地域限制" },
+        "account": { "status": "allowed", "basis": "无需账号" },
+        "fee": { "status": "allowed", "basis": "免费" }
+      },
+      "updateFrequency": "年度版本",
+      "notes": "分类名称是器械类别，不等于具体产品的官方分类结论，也不能替代用户的产品固定译法。仅英文。"
+    },
+    {
+      "id": "umls",
+      "name": "UMLS Metathesaurus",
+      "publisher": "U.S. National Library of Medicine",
+      "url": "https://www.nlm.nih.gov/research/umls/licensedcontent/umlsknowledgesources.html",
+      "licenseUrl": "https://www.nlm.nih.gov/research/umls/license.html",
+      "downloaded": null,
+      "license": {
+        "localStorage": { "status": "conditional", "basis": "需 UMLS 许可账号；Level 0 以外来源词表有附加限制" },
+        "internalUse": { "status": "conditional", "basis": "按许可及各源词表条款" },
+        "redistribution": { "status": "not_allowed", "basis": "一个账号不等于全部词表可再分发" },
+        "cloudProcessing": { "status": "unconfirmed", "basis": "需逐源词表核查" }
+      },
+      "notes": "可选来源，本版未接入。"
+    },
+    {
+      "id": "snomed-ct",
+      "name": "SNOMED CT",
+      "publisher": "SNOMED International",
+      "url": "https://www.snomed.org/get-snomed",
+      "downloaded": null,
+      "license": {
+        "localStorage": { "status": "not_allowed", "basis": "需按部署地域取得许可（成员国国家发布中心或附属许可）" },
+        "internalUse": { "status": "not_allowed", "basis": "未取得许可前不使用" },
+        "redistribution": { "status": "not_allowed", "basis": "需许可" }
+      },
+      "notes": "条件接入，不阻塞首版。"
+    },
+    {
+      "id": "gmdn",
+      "name": "GMDN",
+      "publisher": "GMDN Agency",
+      "url": "https://www.gmdnagency.org/licence-agreement/",
+      "downloaded": null,
+      "license": {
+        "localStorage": { "status": "not_allowed", "basis": "部分会员许可不授予整库下载或集成至内部系统的权利" },
+        "internalUse": { "status": "not_allowed", "basis": "取得适用的集成许可前不导入" },
+        "redistribution": { "status": "not_allowed", "basis": "同上" }
+      },
+      "notes": "默认不抓取、不打包。"
+    },
+    {
+      "id": "zh-terms",
+      "name": "中文医学主题词表 / 权威术语平台 / 出版词典",
+      "publisher": "多家",
+      "downloaded": null,
+      "license": {
+        "localStorage": { "status": "unconfirmed", "basis": "本次未确认可合法批量集成的具体中文数据集" },
+        "internalUse": { "status": "unconfirmed", "basis": "同上" },
+        "redistribution": { "status": "unconfirmed", "basis": "同上" }
+      },
+      "notes": "未确认授权前不批量抓取；中文名称先由用户词典与人工审核补齐。"
+    },
+    {
+      "id": "demo",
+      "name": "内置演示词条",
+      "publisher": "本项目",
+      "version": "2026-10-21",
+      "license": {
+        "localStorage": { "status": "allowed", "basis": "项目自编" },
+        "internalUse": { "status": "allowed", "basis": "项目自编" },
+        "cloudProcessing": { "status": "allowed", "basis": "项目自编" },
+        "redistribution": { "status": "allowed", "basis": "项目自编，随扩展分发" }
+      },
+      "notes": "常见表达，全部为演示/待审核状态，不是已审校的生产术语。"
+    }
+  ]
+}

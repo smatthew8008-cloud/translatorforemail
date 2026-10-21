@@ -1,0 +1,5 @@
+data/raw/
+dist/*.xpi
+data/build/
+*.log
+.secrets*

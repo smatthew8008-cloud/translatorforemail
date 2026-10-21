@@ -1,0 +1,10 @@
+{
+  "name": "tb-ai-bilingual-assistant",
+  "private": true,
+  "type": "module",
+  "description": "Thunderbird AI 双语邮件助手（无外部依赖；用任意 Node 22+ 运行测试与构建）",
+  "scripts": {
+    "test": "node --test tests/",
+    "build": "node tools/build-xpi.js"
+  }
+}

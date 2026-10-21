@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>词库管理 – AI 双语邮件助手</title>
+<link rel="stylesheet" href="common.css">
+<style>
+  main { padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+  #userTable { max-height: 62vh; overflow: auto; }
+  .entry-editor label.ef { display: block; margin: 4px 0; }
+  .lic td:nth-child(n+3) { font-size: 12px; }
+  .stat { display: inline-block; margin-right: 18px; }
+</style>
+</head>
+<body>
+<header class="bar">
+  <h1>词库管理</h1>
+  <nav class="tabs" id="tabs">
+    <button data-tab="user" aria-selected="true">我的词典</button>
+    <button data-tab="import">导入</button>
+    <button data-tab="backup">导出与备份</button>
+    <button data-tab="sources">来源与授权</button>
+    <button data-tab="browse">全部词条查询</button>
+  </nav>
+  <span id="counts" class="muted"></span>
+</header>
+<main>
+  <section data-panel="user" class="panel">
+    <div class="row">
+      <input id="userFilter" type="search" placeholder="筛选（中/英/德、客户、产品）" style="flex:1">
+      <button id="addEntry" class="primary">新建词条</button>
+    </div>
+    <p class="muted">我的词典优先级最高。锁定（exact / approved_variants）的词条在生成时作为固定译法强制校验；来源库更新不会覆盖这里的内容。</p>
+    <div id="userTable"></div>
+  </section>
+
+  <section data-panel="import" class="panel" hidden>
+    <h2>导入到我的词典（CSV / JSON）</h2>
+    <p class="muted">CSV 需为 UTF-8，首行列名：<code>zh,en,de,domain,product_scope,customer_scope,lock_mode,status,source,notes</code>。多个写法用 | 分隔。</p>
+    <div class="row">
+      <button id="importUserFile">选择文件…</button>
+      <label>重复词条 <select id="dupMode"><option value="skip">跳过</option><option value="update">用导入内容更新</option></select></label>
+    </div>
+    <div id="importPreview"></div>
+    <h2 style="margin-top:18px">导入来源数据包（tb-ai-terms/1 JSON）</h2>
+    <p class="muted">由 <code>tools/import-mesh.js</code>、<code>tools/import-emdn.js</code> 从官方原始文件生成。导入只替换同一来源的条目，旧版本可回滚，我的词典不受影响。</p>
+    <button id="importSourceFile">选择数据包…</button>
+    <div id="sourcePreview"></div>
+  </section>
+
+  <section data-panel="backup" class="panel" hidden>
+    <h2>导出</h2>
+    <div class="row">
+      <button id="exportCsv">导出我的词典 CSV</button>
+      <button id="exportJson">导出我的词典 JSON（完整字段）</button>
+    </div>
+    <h2 style="margin-top:14px">备份与恢复</h2>
+    <p class="muted">备份包含：我的词典（含客户/产品词典）、来源列表与导入批次记录。不包含 API 密钥，也不包含第三方来源词条本身（需按许可重新导入）。</p>
+    <div class="row">
+      <button id="backup" class="primary">创建备份</button>
+      <button id="restore">从备份恢复…</button>
+    </div>
+    <div id="restorePreview"></div>
+  </section>
+
+  <section data-panel="sources" class="panel" hidden>
+    <h2>已导入的来源</h2>
+    <div id="importedSources"></div>
+    <h2 style="margin-top:14px">导入批次（可回滚）</h2>
+    <div id="batches"></div>
+    <h2 style="margin-top:14px">来源授权登记（核查日期 <span id="checkedAt"></span>）</h2>
+    <p class="muted">状态：允许 / 有条件 / 不允许 / 未确认。“未确认”不视为允许。许可依据与署名要求如下；具体以下载时的条款原文为准。</p>
+    <div id="licenseTable"></div>
+  </section>
+
+  <section data-panel="browse" class="panel" hidden>
+    <div class="row"><input id="browseQuery" type="search" placeholder="查询全部本地词条（离线）" style="flex:1"></div>
+    <div id="browseResults"></div>
+  </section>
+</main>
+<dialog id="dlg"><form method="dialog"><div id="dlgBody"></div><div class="row" id="dlgButtons" style="justify-content:flex-end;margin-top:10px"></div></form></dialog>
+<script type="module" src="dictionary.js"></script>
+</body>
+</html>

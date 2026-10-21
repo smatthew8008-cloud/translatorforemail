@@ -1,0 +1,11 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>自检 – AI 双语邮件助手</title><link rel="stylesheet" href="common.css">
+<style>main{padding:12px} .pass{color:var(--ok)} .fail{color:var(--err)} pre{white-space:pre-wrap}</style></head>
+<body>
+<header class="bar"><h1>集成自检</h1><span class="muted">使用临时数据库与临时撰写窗口，不影响您的词库与邮件。</span>
+<button id="run" class="primary">运行（不含撰写窗口）</button><button id="runCompose">运行（含撰写窗口测试）</button></header>
+<main><div id="out"></div></main>
+<script type="module" src="selftest.js"></script>
+</body>
+</html>

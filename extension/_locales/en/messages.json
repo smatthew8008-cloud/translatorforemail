@@ -1,0 +1,8 @@
+{
+  "extName": { "message": "AI Bilingual Mail Assistant" },
+  "extDescription": { "message": "Write English/German business emails from Chinese notes, with a local medical-device terminology base and locked translations." },
+  "composeActionTitle": { "message": "Open AI mail assistant" },
+  "composeActionLabel": { "message": "AI Assistant" },
+  "messageActionTitle": { "message": "Translate this email / draft a reply" },
+  "messageActionLabel": { "message": "AI Translate" }
+}

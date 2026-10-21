@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AI 双语邮件助手</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="assistant.css">
+</head>
+<body>
+<header class="bar">
+  <h1>AI 双语邮件助手</h1>
+  <span id="bound" class="chip"></span>
+  <label>任务 <select id="task"></select></label>
+  <label id="srcLangWrap">源语言 <select id="sourceLang"><option value="zh">中文</option><option value="en">英文</option><option value="de">德文</option></select></label>
+  <label>目标语言 <select id="targetLang"><option value="en">英文</option><option value="de">德文</option></select></label>
+  <label>语气 <select id="tone"><option value="formal">正式</option><option value="neutral">简洁中性</option><option value="friendly">友好专业</option><option value="firm">明确坚定</option></select></label>
+  <label>客户 <input id="customer" type="text" size="10" placeholder="可选"></label>
+  <label>产品 <input id="product" type="text" size="10" placeholder="可选"></label>
+  <span class="spacer"></span>
+  <span id="service" class="chip"></span>
+  <button id="openDict">词库管理</button>
+  <button id="openOptions">设置</button>
+</header>
+
+<main id="main">
+  <section class="col" id="colInput">
+    <div class="panel" id="incomingPanel" hidden>
+      <h2>来信 <span id="incomingMeta" class="muted"></span></h2>
+      <label class="row"><input type="checkbox" id="includeHistory"> 包含更早的引用历史</label>
+      <pre id="incomingText" class="code incoming"></pre>
+    </div>
+    <div class="panel grow">
+      <h2 id="inputTitle">中文要点</h2>
+      <div class="row" id="draftButtons">
+        <button id="readSelection" title="读取撰写窗口中选中的文字">读取选区</button>
+        <button id="readDraft" title="读取正文中用户输入部分，不含签名和引用">读取当前正文</button>
+      </div>
+      <textarea id="input" rows="12" placeholder="用中文写下邮件要点，例如：&#10;感谢询价；胸骨牵开器 20 套可在 4 周内交货；单价另行报价；需确认是否要求无菌包装。"></textarea>
+      <div class="row">
+        <button id="generate" class="primary">生成</button>
+        <button id="cancel" disabled>取消</button>
+        <label class="row" id="summarizeWrap" hidden><input type="checkbox" id="summarize" checked> 附中文摘要</label>
+        <span id="status" class="muted"></span>
+      </div>
+    </div>
+  </section>
+
+  <section class="col" id="colTerms">
+    <div class="panel">
+      <h2>术语 <span class="muted" id="termStats"></span></h2>
+      <div class="muted">识别到的术语与决定：<span class="chip lock">固定</span><span class="chip ok">建议</span><span class="chip warn">需选择</span><span class="chip err">缺译法</span></div>
+      <div id="termList"></div>
+    </div>
+    <div class="panel grow">
+      <h2>术语查询</h2>
+      <div class="row"><input id="lookup" type="search" placeholder="输入中文/英文/德文，离线查询本地词库" style="flex:1"></div>
+      <div id="lookupResults"></div>
+    </div>
+  </section>
+
+  <section class="col" id="colResult">
+    <div class="panel grow">
+      <h2>结果 <label class="row inline"><input type="checkbox" id="parallel"> 双语对照</label></h2>
+      <label>主题 <input id="subject" type="text" style="width:100%"></label>
+      <div id="resultWrap">
+        <textarea id="sourceView" rows="16" readonly hidden></textarea>
+        <textarea id="body" rows="16" placeholder="生成结果显示在这里，可直接编辑；编辑后会重新校验。"></textarea>
+      </div>
+      <div id="issues"></div>
+      <div id="openItems"></div>
+      <div class="row" id="applyRow">
+        <button id="applyTop" class="primary">插入正文开头</button>
+        <button id="applyCursor">在光标处插入</button>
+        <button id="applySelection">替换选区</button>
+        <button id="applyReplace" title="替换用户输入部分，保留签名、引用和附件">替换正文（保留签名/引用）</button>
+        <button id="applySubject">应用主题</button>
+        <button id="createReply" hidden class="primary">创建回复草稿</button>
+      </div>
+      <div class="row">
+        <label class="row inline"><input type="checkbox" id="bilingualInsert"> 插入时附原文（双语）</label>
+        <button id="undo" disabled>撤销上次应用</button>
+        <button id="copy">复制正文</button>
+        <button id="showPrompt" disabled>查看发送内容</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlg"><form method="dialog" id="dlgForm"><div id="dlgBody"></div><div class="row" id="dlgButtons" style="justify-content:flex-end;margin-top:10px"></div></form></dialog>
+<script type="module" src="assistant.js"></script>
+</body>
+</html>

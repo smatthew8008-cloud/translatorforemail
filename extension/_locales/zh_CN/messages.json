@@ -1,0 +1,8 @@
+{
+  "extName": { "message": "AI 双语邮件助手" },
+  "extDescription": { "message": "中文要点生成英/德文商务邮件，带医疗器械本地术语库与固定译法校验。" },
+  "composeActionTitle": { "message": "打开 AI 邮件助手（生成、翻译、润色、术语）" },
+  "composeActionLabel": { "message": "AI 邮件助手" },
+  "messageActionTitle": { "message": "翻译此邮件 / 起草回复" },
+  "messageActionLabel": { "message": "AI 翻译/回复" }
+}
