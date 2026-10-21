@@ -5,60 +5,53 @@
 <title>设置 – AI 双语邮件助手</title>
 <link rel="stylesheet" href="common.css">
 <style>
-  main { max-width: 860px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
-  .grid { display: grid; grid-template-columns: 160px 1fr; gap: 8px 12px; align-items: center; }
+  main { max-width: 920px; margin: 0 auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .grid { display: grid; grid-template-columns: 150px 1fr; gap: 8px 12px; align-items: center; }
   .grid input[type=text], .grid input[type=password] { width: 100%; }
+  .card h3 { margin: 0 0 8px; display: flex; gap: 8px; align-items: center; }
+  .status { font-size: 12.5px; }
 </style>
 </head>
 <body>
 <header class="bar"><h1>AI 双语邮件助手 · 设置</h1><span class="spacer"></span><button id="openDict">词库管理</button></header>
 <main>
   <section class="panel">
-    <h2>AI 服务</h2>
+    <h2>默认使用</h2>
     <div class="grid">
-      <label for="provider">服务类型</label><select id="provider"></select>
-      <label for="baseUrl">基础地址</label><input id="baseUrl" type="text">
-      <label for="model">模型名称</label><input id="model" type="text" placeholder="按服务商文档填写">
-      <label for="apiKey">API 密钥</label>
-      <div class="row"><input id="apiKey" type="password" autocomplete="off" style="flex:1" placeholder="未保存">
-        <label class="row inline"><input type="checkbox" id="rememberKey"> 重启后仍保留</label></div>
-      <label class="effortRow" for="effort">推理强度（effort）</label>
-      <select id="effort" class="effortRow"><option value="low">low</option><option value="medium">medium</option><option value="high">high</option><option value="xhigh">xhigh</option><option value="max">max</option></select>
-      <label class="effortRow" for="fallbacks">安全拒绝时自动改用备用模型</label>
-      <label class="effortRow row inline"><input type="checkbox" id="fallbacks"> 启用（Anthropic 服务端 fallbacks）</label>
-      <label for="maxTokens">最大输出 tokens</label><input id="maxTokens" type="number" min="256" max="128000" step="256">
-      <label for="timeoutSec">超时（秒）</label><input id="timeoutSec" type="number" min="10" max="600">
-      <label for="retries">失败重试次数</label><input id="retries" type="number" min="0" max="5">
+      <label for="liveProfile">实时翻译</label>
+      <div class="row"><select id="liveProfile"></select><span class="muted">写邮件时自动调用，建议用便宜的服务（如 DeepSeek）</span></div>
+      <label for="regenProfile">重新生成 / 润色</label>
+      <div class="row"><select id="regenProfile"></select><span class="muted">效果不佳时一键改用的更强服务（如 OpenAI、Claude）</span></div>
+      <label for="liveDelayMs">停顿多久后翻译</label>
+      <div class="row"><input id="liveDelayMs" type="number" min="500" max="5000" step="100"> 毫秒</div>
     </div>
-    <p class="muted" id="keyNote">密钥默认只保存在本次 Thunderbird 会话中（关闭后清除）。勾选“重启后仍保留”会存入扩展本地存储：这不是加密的安全凭据库，同一电脑上能读取 Thunderbird 配置文件的程序也能读取它。密钥不会写入日志、备份或词库导出。</p>
-    <div class="row">
-      <button id="save" class="primary">保存并授权访问该地址</button>
-      <button id="test">连接测试</button>
-      <button id="clearKey" class="danger">清除已保存密钥</button>
-      <span id="testResult" class="muted"></span>
-    </div>
+    <p class="muted">工作台右上角也可以随时切换，切换会保存为新的默认值。</p>
   </section>
 
+  <section id="profiles" style="display:flex;flex-direction:column;gap:12px"></section>
+
   <section class="panel">
-    <h2>默认值</h2>
+    <h2>其他</h2>
     <div class="grid">
       <label for="defaultTargetLang">默认目标语言</label>
       <select id="defaultTargetLang"><option value="en">英文</option><option value="de">德文</option></select>
       <label for="defaultTone">默认语气</label>
       <select id="defaultTone"><option value="formal">正式</option><option value="neutral">简洁中性</option><option value="friendly">友好专业</option><option value="firm">明确坚定</option></select>
+      <label for="timeoutSec">超时（秒）</label><input id="timeoutSec" type="number" min="10" max="600">
+      <label for="retries">“重新生成”失败重试次数</label><input id="retries" type="number" min="0" max="5">
       <label>优先领域</label><div id="domains" class="row"></div>
     </div>
+    <div class="row" style="margin-top:8px"><button id="saveGeneral" class="primary">保存</button><button id="resetConsent">重置云端服务确认记录</button></div>
   </section>
 
   <section class="panel">
     <h2>隐私说明</h2>
     <ul>
-      <li>术语查询、固定译法、词库编辑与导入导出完全在本地进行，不联网。</li>
-      <li>只有在您点击“生成”时，才把本次任务需要的文字发送到上面配置的服务；首次使用某个云端服务时会再次确认。</li>
-      <li>不发送附件、其他邮件、整套词库；来源许可未确认可外发的术语对只在本地校验，不发送。</li>
-      <li>助手从不发送邮件，也不修改收件人；写入草稿后由您检查并自行发送。</li>
+      <li>术语查询、固定译法、词库编辑与导入导出完全在本地进行。</li>
+      <li>实时翻译只发送您正在写的内容（改动的行，附全文作上下文）和本封来信；首次使用某个云端服务时会确认。</li>
+      <li>密钥默认只保存到 Thunderbird 关闭为止；勾选“重启后仍保留”会存入扩展本地存储，<b>未加密</b>。密钥不会写入日志、备份或导出。</li>
+      <li>助手从不发送邮件，也不修改收件人。</li>
     </ul>
-    <button id="resetConsent">重置云端服务确认记录</button>
   </section>
 </main>
 <script type="module" src="options.js"></script>

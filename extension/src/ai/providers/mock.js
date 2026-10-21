@@ -15,19 +15,38 @@ export const mockProvider = {
     const forced = user.match(/#mock:([a-z_]+)/);
     await sleep(Number(settings.delayMs ?? 300), signal);
     if (forced) {
-      if (forced[1] === 'bad_json') return { text: 'This is not JSON.', model: 'mock' };
+      if (forced[1] === 'bad_json') return { text: '{"subject": "x", "body": "unterminated', model: 'mock' };
+      if (forced[1] === 'plain_text') return { text: 'Dear Dr. Kamal,\n\nPlain text without JSON.\n\nBest regards', model: 'mock' };
+      if (forced[1] === 'raw_newlines') return { text: '{"subject": "S", "body": "Line 1\nLine 2", "open_items": []}', model: 'mock' };
       if (forced[1] === 'drop_terms') return { text: JSON.stringify({ subject: '', body: 'Mock output without the locked terms.', used_terms: [], ambiguities: [], open_items: [] }), model: 'mock' };
       throw new AiError(forced[1]);
     }
     const task = /<task>([\s\S]*?)<\/task>/.exec(user)?.[1] ?? '';
-    const lang = /in German|into German/.test(task) ? 'de' : /Simplified Chinese for the user/.test(task) ? 'zh' : 'en';
+    const lang = /in German|into German/.test(task) ? 'de' : /Simplified Chinese for the user|into Simplified Chinese/.test(task) ? 'zh' : 'en';
     const terms = JSON.parse(/<terminology>([\s\S]*?)<\/terminology>/.exec(user)?.[1] ?? '[]');
+    const sortedTerms = terms.flatMap(t => t.source.split(' / ').map(s => [s, t.target])).sort((a, b) => b[0].length - a[0].length);
+    const applyTerms = s => {
+      for (const [a, b] of sortedTerms) s = s.split(a).join(lang === 'zh' ? b : ` ${b} `);
+      return s.replace(/ {2,}/g, ' ').replace(/^ | $/gm, '');
+    };
+    // 只匹配数据块（JSON 数组），任务说明里也会出现 “<segments>” 字样。
+    const segs = /<segments>(\[[\s\S]*?\])<\/segments>/.exec(user)?.[1];
+    if (segs) {
+      // 分段翻译：逐段替换术语并加标记，保留数字与型号，模拟“遵守约束”的模型。
+      const subject = /<subject>([\s\S]*?)<\/subject>/.exec(user)?.[1] ?? '';
+      return {
+        text: JSON.stringify({
+          segments: JSON.parse(segs).map(s => ({ id: s.id, text: `[MOCK-${lang.toUpperCase()}] ${applyTerms(s.text)}` })),
+          subject: subject ? `[MOCK] ${applyTerms(subject)}` : '',
+          notes: []
+        }),
+        model: 'mock'
+      };
+    }
     let text = (/<user_text>\n([\s\S]*?)\n<\/user_text>/.exec(user)?.[1]) ??
       (/<incoming_email>\n([\s\S]*?)\n<\/incoming_email>/.exec(user)?.[1]) ?? '';
     // 用固定译法替换源术语，模拟“遵守术语约束”的模型；其余文字原样保留。
-    const sorted = terms.flatMap(t => t.source.split(' / ').map(s => [s, t.target])).sort((a, b) => b[0].length - a[0].length);
-    for (const [s, t] of sorted) text = text.split(s).join(lang === 'zh' ? t : ` ${t} `);
-    text = text.replace(/ {2,}/g, ' ').replace(/^ | $/gm, '');
+    text = applyTerms(text);
     const [hello, bye] = GREETING[lang];
     const body = `${hello}\n\n[模拟服务输出 – 非真实译文]\n${text}\n\n${bye}`;
     return {

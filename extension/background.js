@@ -16,8 +16,8 @@ async function registerComposeScript() {
 registerComposeScript();
 
 function openAssistant(params) {
-  const url = messenger.runtime.getURL(`ui/assistant.html?${new URLSearchParams(params)}`);
-  return messenger.windows.create({ url, type: 'popup', width: 1180, height: 860, allowScriptsToClose: true });
+  const url = messenger.runtime.getURL(`ui/workbench.html?${new URLSearchParams(params)}`);
+  return messenger.windows.create({ url, type: 'popup', width: 1360, height: 900, allowScriptsToClose: true });
 }
 
 messenger.composeAction.onClicked.addListener(tab => openAssistant({ compose: tab.id }));

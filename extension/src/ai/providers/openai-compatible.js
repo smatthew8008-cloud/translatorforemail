@@ -4,9 +4,18 @@
 import { AiError, fromHttp } from '../errors.js';
 import { trimBase } from './anthropic.js';
 
+export function isOpenAiHost(base) {
+  return new URL(base).hostname === 'api.openai.com';
+}
+
+// 官方文档确认支持 response_format: json_object 的服务（DeepSeek 要求提示中含 “json” 并给出格式示例）。
+export function supportsJsonMode(base) {
+  return ['api.openai.com', 'api.deepseek.com'].includes(new URL(base).hostname);
+}
+
 export const openAiCompatibleProvider = {
   id: 'openai_compatible',
-  label: 'OpenAI 兼容接口（本地模型等）',
+  label: 'OpenAI / 兼容接口（含本地模型）',
   defaults: { baseUrl: 'http://localhost:11434/v1', model: '', maxTokens: 4000 },
   needsKey: false,
 
@@ -14,13 +23,17 @@ export const openAiCompatibleProvider = {
     if (!settings.model) throw new AiError('bad_request', '未填写模型名称');
     const headers = { 'content-type': 'application/json' };
     if (settings.apiKey) headers.authorization = `Bearer ${settings.apiKey}`;
+    const base = trimBase(settings.baseUrl);
     const body = {
       model: settings.model,
       messages: [{ role: 'system', content: system }, { role: 'user', content: user }],
-      max_tokens: Number(settings.maxTokens) || 4000,
       stream: false
     };
-    const res = await fetch(`${trimBase(settings.baseUrl)}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal });
+    // OpenAI 官方接口的新模型不再接受 max_tokens，须用 max_completion_tokens；本地兼容服务仍用 max_tokens。
+    body[isOpenAiHost(base) ? 'max_completion_tokens' : 'max_tokens'] = Number(settings.maxTokens) || 4000;
+    // 支持 JSON 模式的服务强制只返回 JSON 对象（系统提示中已包含 “JSON” 字样和格式示例）。
+    if (supportsJsonMode(base)) body.response_format = { type: 'json_object' };
+    const res = await fetch(`${base}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal });
     const text = await res.text();
     if (!res.ok) throw fromHttp(res.status, text);
     let data;

@@ -112,6 +112,9 @@ export async function runTask(req, opts) {
     reference: req.task === 'reply' ? req.context : ''
   });
   const issues = [...placeholderIssues, ...termIssues, ...factIssues];
+  if (parsed.format === 'plain') {
+    issues.unshift({ severity: 'warn', type: 'format', detail: '模型没有按约定格式返回，已把全文作为正文显示（主题、术语说明缺失），请仔细核对后再使用' });
+  }
   for (const u of analysis.unresolved) issues.push({ severity: 'warn', type: 'unresolved', detail: `未确认术语“${u.surface}”：${u.reason}` });
   return {
     status: 'ok',

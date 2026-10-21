@@ -47,7 +47,7 @@ test('A13 错误分类：超时、取消、限流重试、解析失败', async (
   ctrl.abort();
   await assert.rejects(p, e => e.code === 'cancelled');
   await assert.rejects(runTask({ task: 'compose', sourceLang: 'zh', targetLang: 'en', text: '#mock:bad_json' }, { index: idx, settings: mock }),
-    e => e.code === 'parse_error' && e.raw === 'This is not JSON.');
+    e => e.code === 'parse_error' && e.raw.startsWith('{"subject": "x"'));
   let calls = 0;
   const flaky = { complete: async () => { calls++; if (calls < 2) throw new AiError('rate_limited'); return { text: '{"body":"ok"}' }; } };
   const r = await callWithPolicy(flaky, {}, {}, { retries: 2 });
@@ -78,4 +78,48 @@ test('解析模型输出：容忍代码围栏，拒绝缺字段', () => {
   assert.equal(r.body, 'B');
   assert.equal(r.openItems[0], 'x');
   assert.throws(() => parseModelOutput('{"subject":"S"}'), e => e.code === 'parse_error');
+});
+
+test('OpenAI 兼容适配器：官方接口用 max_completion_tokens，本地用 max_tokens，密钥只放在请求头', async () => {
+  const { openAiCompatibleProvider } = await import('../extension/src/ai/providers/openai-compatible.js');
+  const calls = [];
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, init, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify({ model: 'm', choices: [{ finish_reason: 'stop', message: { content: '{"body":"ok"}' } }] }), { status: 200 });
+  };
+  try {
+    const p = { system: 's', user: 'u' };
+    await openAiCompatibleProvider.complete(p, { baseUrl: 'https://api.openai.com/v1/', model: 'test-model', apiKey: 'sk-test', maxTokens: 1234 });
+    await openAiCompatibleProvider.complete(p, { baseUrl: 'http://localhost:11434/v1', model: 'llama', maxTokens: 99 });
+    assert.equal(calls[0].url, 'https://api.openai.com/v1/chat/completions');
+    assert.equal(calls[0].body.max_completion_tokens, 1234);
+    assert.equal(calls[0].body.max_tokens, undefined);
+    assert.equal(calls[0].init.headers.authorization, 'Bearer sk-test');
+    assert.ok(!calls[0].init.body.includes('sk-test'));
+  assert.deepEqual(calls[0].body.response_format, { type: 'json_object' });
+  assert.equal(calls[1].body.response_format, undefined);
+    assert.equal(calls[1].body.max_tokens, 99);
+    assert.equal(calls[1].init.headers.authorization, undefined);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test('模型输出容错：纯文本作为正文并提示，字符串内裸换行可解析', async () => {
+  const idx = makeIndex();
+  const plain = await runTask({ task: 'compose', sourceLang: 'zh', targetLang: 'en', text: '#mock:plain_text' }, { index: idx, settings: mock });
+  assert.equal(plain.status, 'ok');
+  assert.match(plain.result.body, /Plain text without JSON/);
+  assert.equal(plain.issues[0].type, 'format');
+  const nl = await runTask({ task: 'compose', sourceLang: 'zh', targetLang: 'en', text: '#mock:raw_newlines' }, { index: idx, settings: mock });
+  assert.equal(nl.result.body, 'Line 1\nLine 2');
+  assert.ok(!nl.issues.some(i => i.type === 'format'));
+  assert.equal(parseModelOutput('<think>reasoning</think>{"body":"B"}').body, 'B');
+  assert.equal(parseModelOutput('{"translation":"T"}').body, 'T');
+});
+
+test('回复任务：完整中文回复要求忠实翻译', () => {
+  const p = buildPrompt({ task: 'reply', sourceLang: 'zh', targetLang: 'en', text: '尊敬的Dr. Kamal，……此致', context: 'Dear Sirs' });
+  assert.match(p.user, /translate it faithfully and completely/);
 });

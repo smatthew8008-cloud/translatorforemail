@@ -9,6 +9,7 @@ import { runTask } from '../src/ai/pipeline.js';
 import { readDraft, applyToDraft, undoApply, createReplyDraft } from '../src/compose/compose.js';
 import { readMessage } from '../src/compose/message.js';
 import { h } from '../src/app.js';
+import { loadSettings, saveSettings } from '../src/settings/settings.js';
 
 const params = new URLSearchParams(location.search);
 const results = [];
@@ -232,94 +233,173 @@ async function incomingTests() {
     const state = await messenger.compose.getComposeState(r.tabId);
     return { to: d.to, subject: d.subject, canSendNow: state.canSendNow };
   });
-  await check('界面：来信模式助手显示来信与对应任务', async () => {
-    messenger.windows.create({ url: messenger.runtime.getURL(`ui/assistant.html?message=${msg.id}`), type: 'popup', width: 1180, height: 860 }).catch(() => {});
-    for (let i = 0; i < 80; i++) {
-      const v = messenger.extension.getViews().find(w => { try { return w.location.search.includes(`message=${msg.id}`); } catch { return false; } });
-      const text = v?.document.getElementById('incomingText')?.textContent;
-      if (text) {
-        const tasks = [...v.document.getElementById('task').options].map(o => o.value).join(',');
-        assert(tasks === 'translate_incoming,reply', tasks);
-        assert(!v.document.getElementById('incomingPanel').hidden);
-        return v.document.getElementById('incomingMeta').textContent;
-      }
-      await new Promise(r => setTimeout(r, 250));
-    }
-    throw new Error('来信模式助手未渲染');
-  });
+  await workbenchReplyTests(msg.id);
 }
 
-// 驱动真实助手窗口（同源扩展页面，可直接操作 DOM）。只在模拟服务下运行，避免向云端发送测试内容。
+// ---------- 工作台界面端到端（同源扩展页面，直接操作 DOM） ----------
+// 只在端到端临时配置文件（auto=1）中运行，并把实时翻译/重新生成都切到模拟服务，绝不改动用户真实设置。
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitFor(fn, ms = 12000) {
+  const t = Date.now();
+  for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('等待超时'); await sleep(120); }
+}
+async function useMockServices() {
+  if (params.get('auto') !== '1') return false;
+  const s = await loadSettings();
+  s.liveProfile = 'mock';
+  s.regenProfile = 'mock';
+  s.liveDelayMs = 600;
+  s.profiles.mock.delayMs = 50;
+  await saveSettings(s);
+  return true;
+}
+async function openWorkbench(query) {
+  messenger.windows.create({ url: messenger.runtime.getURL(`ui/workbench.html?${query}`), type: 'popup', width: 1360, height: 900 }).catch(() => {});
+  return waitFor(() => messenger.extension.getViews().find(v => {
+    try { return v.location.pathname.endsWith('/ui/workbench.html') && v.location.search.includes(query) && /本地词库/.test(v.document.getElementById('termStats')?.textContent); } catch { return false; }
+  }), 20000);
+}
+const segTexts = d => [...d.querySelectorAll('#tgt .seg:not(.blank)')].map(e => e.firstChild?.textContent ?? '');
+
 async function uiTests(tabId) {
-  const { settings } = await messenger.storage.local.get('settings');
-  if (settings?.provider && settings.provider !== 'mock') {
-    results.push({ name: '助手界面端到端（已跳过：当前不是模拟服务）', ok: true, ms: 0 });
+  if (!(await useMockServices())) {
+    results.push({ name: '工作台界面端到端（已跳过：仅在自动化临时配置文件中运行）', ok: true, ms: 0 });
     return;
   }
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const waitFor = async (fn, ms = 10000) => {
-    const t = Date.now();
-    for (;;) { const v = fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('等待超时'); await sleep(100); }
-  };
   let view;
-  await check('界面：打开绑定撰写窗口的助手', async () => {
-    // 实测：词库管理标签页开关之后，windows.create 的 Promise 可能不返回，但窗口已打开；因此不等待它，直接查找页面。
-    messenger.windows.create({ url: messenger.runtime.getURL(`ui/assistant.html?compose=${tabId}`), type: 'popup', width: 1180, height: 860 }).catch(() => {});
-    const alive = v => { try { return v.location.pathname.endsWith('/ui/assistant.html') && v.document.getElementById('termStats')?.textContent; } catch { return false; } };
-    view = await waitFor(() => messenger.extension.getViews().find(alive), 20000);
-    return view.document.getElementById('termStats').textContent;
+  await check('工作台：打开绑定撰写窗口的工作台（新邮件双栏）', async () => {
+    view = await openWorkbench(`compose=${tabId}`);
+    const d = view.document;
+    assert(!d.getElementById('editorSec').hidden && d.getElementById('incomingSec').hidden, '新邮件应直接显示编写区');
+    return d.getElementById('termStats').textContent;
   });
   if (!view) return;
   const d = view.document;
-  const setInput = text => { d.getElementById('input').value = text; d.getElementById('input').dispatchEvent(new view.Event('input')); };
-  await check('A09 输入法组词期间不检索，组词结束后检索', async () => {
-    const input = d.getElementById('input');
-    input.dispatchEvent(new view.CompositionEvent('compositionstart'));
-    input.value = '胸骨牵开器';
-    input.dispatchEvent(new view.Event('input'));
-    await sleep(600);
-    assert(!d.getElementById('termList').textContent.includes('胸骨牵开器'), '组词期间不应更新术语列表');
-    input.dispatchEvent(new view.CompositionEvent('compositionend'));
-    await waitFor(() => d.getElementById('termList').textContent.includes('胸骨牵开器'));
+  const src = d.getElementById('src');
+  const type = text => { src.value = text; src.dispatchEvent(new view.Event('input')); };
+
+  await check('A09 输入法组词期间不翻译，组词结束后实时翻译', async () => {
+    src.dispatchEvent(new view.CompositionEvent('compositionstart'));
+    src.value = '尊敬的客户：';
+    src.dispatchEvent(new view.Event('input'));
+    await sleep(1200);
+    assert(!segTexts(d).length, '组词期间不应翻译');
+    src.dispatchEvent(new view.CompositionEvent('compositionend'));
+    await waitFor(() => segTexts(d).some(t => t.includes('[MOCK-EN]')));
   });
-  await check('A05 界面：歧义术语显示“需选择”及多个候选', async () => {
-    setInput('需要剥离子 2 把');
-    await waitFor(() => d.getElementById('termList').textContent.includes('需选择'));
-    const n = d.querySelectorAll('#termList .cand').length;
-    assert(n === 2, `候选数 ${n}`);
-    const card = d.querySelector('#termList .cand');
-    [...card.querySelectorAll('button')].find(b => b.textContent === '本封邮件采用').click();
-    await waitFor(() => d.getElementById('termList').textContent.includes('本封已选'));
-  });
-  await check('界面：生成（模拟服务）→ 校验 → 插入正文开头 → 撤销', async () => {
-    setInput('请报价胸骨牵开器 XH-200 共 5 套，交货期四周');
-    await sleep(500);
-    d.getElementById('generate').click();
-    await waitFor(() => d.getElementById('body').value.includes('[模拟服务输出'));
+  await check('实时翻译：逐行出译文，只重译改动的行，校验通过', async () => {
+    type('尊敬的客户：\n\n胸骨牵开器 XH-200 共 5 套');
+    await waitFor(() => segTexts(d).length === 2 && segTexts(d)[1].includes('sternal retractor'));
+    type('尊敬的客户：\n\n胸骨牵开器 XH-200 共 5 套\n交货期四周');
+    await waitFor(() => segTexts(d).length === 3);
+    assert(/已译 1 行/.test(d.getElementById('tgtStatus').textContent), d.getElementById('tgtStatus').textContent);
     assert(d.getElementById('issues').textContent.includes('校验通过'), d.getElementById('issues').textContent);
-    assert(!d.getElementById('applyTop').disabled, '应用按钮不可用');
-    d.getElementById('applyTop').click();
-    const body = await waitForAsync(async () => { const x = await readDraft(tabId); return x.body.includes('模拟服务输出') && x.body; });
-    assert(/签名ABC/.test(body), '签名丢失');
+    return d.getElementById('tgtStatus').textContent;
+  });
+  await check('右侧手改：保留手改译文，新增行不覆盖它', async () => {
+    const first = d.querySelector('#tgt .seg:not(.blank)');
+    first.firstChild.textContent = 'Dear valued customer,';
+    first.dispatchEvent(new view.Event('input'));
+    await waitFor(() => first.classList.contains('edited'));
+    type(src.value + '\n请确认');
+    await waitFor(() => segTexts(d).length === 4);
+    assert(segTexts(d)[0] === 'Dear valued customer,', segTexts(d)[0]);
+  });
+  await check('A05 歧义术语：侧栏显示“需选择”，选择后该行按所选译法重译', async () => {
+    type(src.value + '\n剥离子 2 把');
+    await waitFor(() => d.getElementById('termList').textContent.includes('需选择'));
+    const card = [...d.querySelectorAll('#termList .term')].find(t => t.querySelector('.surface')?.textContent === '剥离子');
+    assert(card && card.querySelectorAll('.cand').length === 2, '剥离子应有 2 个候选');
+    [...card.querySelectorAll('.cand button')].find(b => b.textContent === '本封采用').click();
+    await waitFor(() => segTexts(d).some(t => /periosteal elevator|nerve dissector/.test(t)));
+  });
+  await check('选中文字加入词典（固定译法）→ 含该词的行自动重译', async () => {
+    type(src.value + '\n星光吸引头 2 个');
+    await waitFor(() => segTexts(d).length === 6);
+    const start = src.value.indexOf('星光吸引头');
+    src.focus();
+    src.setSelectionRange(start, start + 5);
+    src.dispatchEvent(new view.MouseEvent('mouseup'));
+    assert(d.getElementById('qaZh').value === '星光吸引头', `未自动填入：${d.getElementById('qaZh').value}`);
+    d.getElementById('qaEn').value = 'Starlight Suction Tip';
+    d.getElementById('qaSave').click();
+    await waitFor(() => segTexts(d).some(t => t.includes('Starlight Suction Tip')));
+    assert(d.getElementById('termList').textContent.includes('固定译法'));
+  });
+  await check('A07 手改破坏固定译法 → 写入按钮禁用；恢复后可写入', async () => {
+    const seg = [...d.querySelectorAll('#tgt .seg')].find(e => e.textContent.includes('Starlight Suction Tip'));
+    const orig = seg.firstChild.textContent;
+    seg.firstChild.textContent = orig.replace('Starlight Suction Tip', 'suction tip');
+    seg.dispatchEvent(new view.Event('input'));
+    await waitFor(() => d.getElementById('writeTop').disabled && /固定译法/.test(d.getElementById('issues').textContent));
+    seg.firstChild.textContent = orig;
+    seg.dispatchEvent(new view.Event('input'));
+    await waitFor(() => !d.getElementById('writeTop').disabled);
+  });
+  await check('重新生成：用所选服务重译全部，手改行保留', async () => {
+    const before = segTexts(d).length;
+    d.getElementById('tgtStatus').textContent = '';
+    d.getElementById('regen').click();
+    const status = await waitFor(() => { const t = d.getElementById('tgtStatus').textContent; return /^已译 \d+ 行/.test(t) && t; });
+    const n = Number(status.match(/已译 (\d+) 行/)[1]);
+    const edited = d.querySelectorAll('#tgt .seg.edited').length;
+    assert(n === before - edited, `应重译 ${before - edited} 行（共 ${before} 行，手改 ${edited} 行），实际 ${n}`);
+    assert(segTexts(d)[0] === 'Dear valued customer,', '手改行被覆盖');
+    return status;
+  });
+  await check('写入撰写窗口（插入开头）→ 签名保留 → 撤销', async () => {
+    d.getElementById('writeTop').click();
+    const body = await waitFor(async () => { const x = await readDraft(tabId); return x.body.includes('[MOCK-EN]') && x.body; });
+    assert(/签名ABC/.test(body) && /Dear valued customer/.test(body), '写入内容或签名异常');
     await waitFor(() => !d.getElementById('undo').disabled);
     d.getElementById('undo').click();
-    await waitForAsync(async () => !(await readDraft(tabId)).body.includes('模拟服务输出'));
+    await waitFor(async () => !(await readDraft(tabId)).body.includes('[MOCK-EN]'));
   });
-  await check('A07 界面：锁定名称被改写时阻止应用，手工修正后恢复', async () => {
-    const run = view.document.getElementById('body');
-    run.value = run.value.replace(/sternal retractor|胸骨牵开器/g, 'retractor');
-    // 演示词条是“建议”级别，不阻止；这里通过占位符校验模拟严格冲突：插入未知占位符
-    run.value += '\n⟦T9⟧';
-    run.dispatchEvent(new view.Event('input'));
-    await waitFor(() => d.getElementById('applyTop').disabled);
-    run.value = run.value.replace('\n⟦T9⟧', '');
-    run.dispatchEvent(new view.Event('input'));
-    await waitFor(() => !d.getElementById('applyTop').disabled);
+}
+
+async function workbenchReplyTests(messageId) {
+  if (params.get('auto') !== '1') return;
+  let view;
+  await check('工作台来信：原文 | 中文逐段对照，自动翻译', async () => {
+    view = await openWorkbench(`message=${messageId}`);
+    const d = view.document;
+    await waitFor(() => d.querySelectorAll('#incomingGrid .tr').length && [...d.querySelectorAll('#incomingGrid .tr')].every(e => !e.classList.contains('pending')));
+    assert(d.getElementById('editorSec').hidden, '创建回复前不应显示编写区');
+    const rows = d.querySelectorAll('#incomingGrid .r').length;
+    assert(![...d.querySelectorAll('#incomingGrid .orig')].some(e => /Ältere Nachricht/.test(e.textContent)), '默认不应包含更早引用');
+    return `${rows} 段；${d.querySelector('#incomingGrid .tr').textContent.slice(0, 40)}`;
   });
-  async function waitForAsync(fn, ms = 10000) {
-    const t = Date.now();
-    for (;;) { const v = await fn(); if (v) return v; if (Date.now() - t > ms) throw new Error('等待超时'); await sleep(150); }
-  }
+  if (!view) return;
+  const d = view.document;
+  await check('工作台来信：点“创建回复”展开编写区，写中文 → 实时译文 → 写入回复草稿 → 再次更新', async () => {
+    d.getElementById('startReply').click();
+    assert(!d.getElementById('editorSec').hidden && d.getElementById('incomingSec').classList.contains('compact'));
+    assert(/^Re: Anfrage Sternumspreizer/.test(d.getElementById('subjectOut').value), d.getElementById('subjectOut').value);
+    const src = d.getElementById('src');
+    src.value = '尊敬的 Beispiel 博士：\n感谢询价，20 套胸骨牵开器可在 4 周内交货。\n此致';
+    src.dispatchEvent(new view.Event('input'));
+    await waitFor(() => segTexts(d).length === 3 && !d.getElementById('writeReply').disabled);
+    d.getElementById('writeReply').click();
+    const find = async marker => {
+      for (const t of await messenger.tabs.query({ type: 'messageCompose' })) {
+        const x = await messenger.compose.getComposeDetails(t.id);
+        const body = x.isPlainText ? x.plainTextBody : x.body;
+        if (/^Re: Anfrage Sternumspreizer/.test(x.subject) && body.includes(marker)) return { ...x, body };
+      }
+      return null;
+    };
+    const created = await waitFor(() => find('感谢询价'));
+    assert(/anna\.beispiel@example\.invalid/.test(JSON.stringify(created.to)), JSON.stringify(created.to));
+    assert(created.body.indexOf('感谢询价') < created.body.indexOf('bitte senden Sie uns'), '回复应位于引用之上');
+    assert(/sternal retractor/.test(created.body), '草稿应为译文');
+    await waitFor(() => d.getElementById('writeReply').textContent === '更新回复草稿');
+    src.value += '\n附件为产品目录。';
+    src.dispatchEvent(new view.Event('input'));
+    await waitFor(() => segTexts(d).length === 4);
+    d.getElementById('writeReply').click();
+    const updated = await waitFor(() => find('附件为产品目录'));
+    assert((updated.body.match(/感谢询价/g) || []).length === 1 && /bitte senden Sie uns/.test(updated.body), '更新应替换而不是重复插入，并保留引用');
+  });
 }
 
 let running = false;

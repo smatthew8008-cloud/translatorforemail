@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>AI 双语邮件助手</title>
+<link rel="stylesheet" href="common.css">
+<link rel="stylesheet" href="workbench.css">
+</head>
+<body>
+<header class="bar">
+  <h1>AI 双语邮件助手</h1>
+  <span id="modeChip" class="chip"></span>
+  <label>译为 <select id="targetLang"><option value="en">英文</option><option value="de">德文</option></select></label>
+  <label>语气 <select id="tone"><option value="formal">正式</option><option value="neutral">简洁中性</option><option value="friendly">友好专业</option><option value="firm">明确坚定</option></select></label>
+  <label>客户 <input id="customer" type="text" size="9" placeholder="可选"></label>
+  <label>产品 <input id="product" type="text" size="9" placeholder="可选"></label>
+  <span class="spacer"></span>
+  <label title="输入时自动调用的服务（建议用便宜的服务）">实时翻译 <select id="liveProfile"></select></label>
+  <span id="liveDot" class="dot" title=""></span>
+  <span class="group"><button id="regen" title="用更强的服务重新翻译全部（手改过的行保留）">重新生成</button><select id="regenProfile"></select></span>
+  <button id="toggleSide" title="显示/隐藏词典侧栏">词典 ▸</button>
+  <button id="openOptions">设置</button>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<div id="layout">
+  <main id="main">
+    <section id="incomingSec" class="panel" hidden>
+      <div class="sechead">
+        <div>
+          <div class="from" id="inFrom"></div>
+          <div class="subj" id="inSubject"></div>
+        </div>
+        <span class="spacer"></span>
+        <label class="row inline"><input type="checkbox" id="includeHistory"> 含更早引用</label>
+        <button id="inRegen" title="用“重新生成”所选服务重译来信">重译来信</button>
+        <button id="startReply" class="primary">创建回复 ▸</button>
+      </div>
+      <div class="cols-head"><span>原文</span><span>中文对照 <span id="inStatus" class="muted"></span></span></div>
+      <div id="incomingGrid" class="grid2"></div>
+    </section>
+
+    <section id="editorSec" class="panel" hidden>
+      <div class="sechead">
+        <h2 id="editorTitle">写邮件</h2>
+        <span class="muted" id="editorHint">左边写中文，右边实时出译文；右侧可直接修改，选中文字可加入词典。</span>
+        <span class="spacer"></span>
+        <button id="importDraft" title="把撰写窗口正文（不含签名/引用）导入左侧">导入草稿正文</button>
+      </div>
+      <div class="subjrow" id="subjRow">
+        <input id="subjectSrc" type="text" placeholder="主题（中文，可选）">
+        <input id="subjectOut" type="text" placeholder="主题（译文）">
+      </div>
+      <div class="panes">
+        <div class="pane">
+          <div class="panehead">中文</div>
+          <textarea id="src" spellcheck="false" placeholder="在这里用中文写邮件，一行一句或一段。停顿约 1.5 秒后自动翻译，只重译改动的行。"></textarea>
+        </div>
+        <div class="pane">
+          <div class="panehead"><span id="tgtLabel">英文</span> <span id="tgtStatus" class="muted"></span></div>
+          <div id="tgt" class="tgt"><p class="muted placeholder">译文会显示在这里，可以直接点击修改。</p></div>
+        </div>
+      </div>
+      <div id="issues"></div>
+      <div id="notes"></div>
+      <div class="row actions" id="actionsNew">
+        <button id="writeReplace" class="primary">写入邮件（保留签名/引用）</button>
+        <button id="writeTop">插入正文开头</button>
+        <button id="writeSubject">应用主题</button>
+        <button id="undo" disabled>撤销上次写入</button>
+      </div>
+      <div class="row actions" id="actionsReply" hidden>
+        <button id="writeReply" class="primary">写入回复草稿</button>
+        <span class="muted" id="replyInfo"></span>
+      </div>
+      <div class="row actions">
+        <label class="row inline"><input type="checkbox" id="bilingual"> 附中文原文（双语）</label>
+        <button id="polish">润色整篇</button>
+        <button id="copy">复制译文</button>
+        <button id="showPrompt" disabled>查看发送内容</button>
+      </div>
+    </section>
+  </main>
+
+  <aside id="side" class="panel">
+    <h2>词典</h2>
+    <div class="quickadd">
+      <div class="muted">选中左侧中文或右侧译文，会自动填入下方。</div>
+      <input id="qaZh" type="text" placeholder="中文">
+      <input id="qaEn" type="text" placeholder="英文">
+      <input id="qaDe" type="text" placeholder="德文">
+      <div class="row">
+        <label class="row inline"><input type="checkbox" id="qaLock" checked> 设为固定译法</label>
+        <button id="qaSave" class="primary">加入词典</button>
+        <button id="qaMore" title="打开完整编辑（同义词、作用域、禁用译法等）">更多…</button>
+      </div>
+    </div>
+    <h3>本文术语 <span class="muted" id="termStats"></span></h3>
+    <div id="termList"></div>
+    <h3>查询</h3>
+    <input id="lookup" type="search" placeholder="中/英/德，离线查询" style="width:100%">
+    <div id="lookupResults"></div>
+    <div class="row" style="margin-top:8px"><button id="openDict">打开词库管理</button></div>
+  </aside>
+</div>
+
+<dialog id="dlg"><form method="dialog"><div id="dlgBody"></div><div class="row" id="dlgButtons" style="justify-content:flex-end;margin-top:10px"></div></form></dialog>
+<script type="module" src="workbench.js"></script>
+</body>
+</html>

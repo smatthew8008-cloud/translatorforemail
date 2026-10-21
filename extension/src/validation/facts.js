@@ -40,11 +40,50 @@ function parseNumber(s, lang) {
   return Number(s.replace(',', '.'));
 }
 
+// 数字单词（“2 个产品” → “two products” / “zwei Produkte”）。只用于认可原文数字在译文中以单词出现，
+// 不把译文里的单词当作“新增数字”，避免 “one of the leading …” 之类误报。
+const NUMBER_WORDS = {
+  en: ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'],
+  de: ['null', 'eins', 'zwei', 'drei', 'vier', 'fünf', 'sechs', 'sieben', 'acht', 'neun', 'zehn', 'elf', 'zwölf']
+};
+const EXTRA_WORDS = { en: { twenty: 20, thirty: 30, fifty: 50, hundred: 100, dozen: 12, first: 1, second: 2, third: 3, single: 1, both: 2 },
+  de: { ein: 1, eine: 1, einen: 1, einem: 1, einer: 1, zwanzig: 20, dreißig: 30, fünfzig: 50, hundert: 100, erste: 1, ersten: 1, zweite: 2, beide: 2, beiden: 2 } };
+
+export function numberWordValues(text, lang) {
+  const words = NUMBER_WORDS[lang];
+  if (!words) return new Set();
+  const out = new Set();
+  for (const m of String(text).toLowerCase().matchAll(/[a-zäöüß]+/g)) {
+    const i = words.indexOf(m[0]);
+    if (i >= 0) out.add(i);
+    else if (EXTRA_WORDS[lang][m[0]] != null) out.add(EXTRA_WORDS[lang][m[0]]);
+  }
+  return out;
+}
+
+// 中文数字（两个、三套、十二周）→ 数值集合，用于认可译文中以阿拉伯数字出现的数量。
+export function zhNumeralValues(text) {
+  const D = { 零: 0, 一: 1, 二: 2, 两: 2, 三: 3, 四: 4, 五: 5, 六: 6, 七: 7, 八: 8, 九: 9 };
+  const out = new Set();
+  for (const m of String(text).matchAll(/[零一二两三四五六七八九十]+/g)) {
+    const s = m[0];
+    let v;
+    if (s === '十') v = 10;
+    else if (s.includes('十')) {
+      const [a, b] = s.split('十');
+      v = (a ? D[a] ?? NaN : 1) * 10 + (b ? D[b] ?? NaN : 0);
+    } else v = s.length === 1 ? D[s] : NaN;
+    if (Number.isFinite(v)) out.add(v);
+  }
+  return out;
+}
+
 export function extractNumbers(text, lang) {
   let t = String(text);
   if (lang === 'en' || lang === 'de') {
+    // 英文月份只认首字母大写（避免 “we may” 被当成 5 月）；德语名词本就大写。
     t = t.replace(/\b([A-Za-zäÄ]+)\b/g, (w) => {
-      const n = MONTHS[w.toLowerCase()];
+      const n = /^[A-ZÄ]/.test(w) ? MONTHS[w.toLowerCase()] : undefined;
       return n ? ` ${n} ` : w;
     });
   }
@@ -89,9 +128,15 @@ export function checkFacts(source, output, { sourceLang = 'zh', targetLang = 'en
   const sNums = extractNumbers(src, sourceLang);
   const oNums = extractNumbers(out, targetLang);
   const uniq = arr => [...new Set(arr)];
-  for (const n of uniq(multisetDiff(sNums, oNums))) issues.push({ severity: 'warn', type: 'number_missing', detail: `数字 ${n} 在结果中缺失或被改写，请复核` });
+  // 数字以单词形式出现也算保留（2 → two/zwei；中文“两个” → 2）。
+  const wordsOut = targetLang === 'zh' ? zhNumeralValues(out) : numberWordValues(out, targetLang);
+  const wordsSrc = sourceLang === 'zh' ? zhNumeralValues(src) : numberWordValues(src, sourceLang);
+  for (const n of uniq(multisetDiff(sNums, oNums))) {
+    if (wordsOut.has(n)) continue;
+    issues.push({ severity: 'warn', type: 'number_missing', detail: `数字 ${n} 在结果中缺失或被改写，请复核` });
+  }
   const refNums = reference ? extractNumbers(reference, refLang) : [];
-  for (const n of uniq(multisetDiff(oNums, [...sNums, ...refNums]))) issues.push({ severity: 'warn', type: 'number_added', detail: `结果出现原文没有的数字 ${n}，请确认不是新增事实` });
+  for (const n of uniq(multisetDiff(oNums, [...sNums, ...refNums]))) if (!wordsSrc.has(n)) issues.push({ severity: 'warn', type: 'number_added', detail: `结果出现原文没有的数字 ${n}，请确认不是新增事实` });
 
   const sCur = extractCurrencies(src);
   const oCur = extractCurrencies(out);
