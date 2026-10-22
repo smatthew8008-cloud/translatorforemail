@@ -3,3 +3,4 @@ dist/*.xpi
 data/build/
 *.log
 .secrets*
+AGENTS.md
