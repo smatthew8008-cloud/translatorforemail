@@ -11,6 +11,7 @@ import { readDraft, userPartText, applyToDraft, undoApply, composeTabExists, cre
 import { readMessage } from '../src/compose/message.js';
 import { ask } from './entry-editor.js';
 import { createTermPanel } from './term-panel.js';
+import { isFreeModel } from '../src/ai/providers/opencode.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -27,7 +28,8 @@ const state = {
   incomingCache: new Map(), incoming: null, message: null,
   run: null, req: null, liveSeq: 0, liveAbort: null, liveTimer: null, composing: false,
   lastSubjectSrc: '', subjectEdited: false,
-  draftVersion: null, undoStack: [], replyTabId: null
+  draftVersion: null, undoStack: [], replyTabId: null,
+  sessionId: crypto.randomUUID()   // OpenCode Go 要求同一会话发送固定标识
 };
 
 let terms;
@@ -114,7 +116,9 @@ async function ensureConsent(profileId) {
     h('ul', {}, h('li', {}, '您在左侧写的中文（实时翻译时只发送改动的行，并附全文作上下文）'),
       state.mode === 'reply' ? h('li', {}, '您正在查看的这一封来信正文（不含更早引用，除非勾选）') : null,
       h('li', {}, '本次识别到、且许可允许外发的术语对；产品名以占位符代替')),
-    h('p', { class: 'muted' }, '不发送附件、其他邮件或整套词库。可随时点“查看发送内容”核对。')],
+    h('p', { class: 'muted' }, '不发送附件、其他邮件或整套词库。可随时点“查看发送内容”核对。'),
+    p.gateway === 'opencode-go'
+      ? h('p', { class: 'issue warn' }, `OpenCode 官方说明：Go 为 OpenCode 及其他编程助手设计，流量受滥用监控。用于邮件翻译存在账号受限的风险，请自行判断。${isFreeModel(p.model) ? `免费模型 ${p.model} 每天约 200 次配额。` : ''}`) : null],
   [{ value: 'cancel', label: '取消' }, { value: 'ok', label: '同意并继续', primary: true }]);
   if (choice !== 'ok') return false;
   state.settings.cloudConsent = { ...(state.settings.cloudConsent || {}), [key]: new Date().toISOString() };
@@ -148,7 +152,7 @@ async function translateIncoming(force, profileId = $('liveProfile').value) {
   if (!(await ensureConsent(profileId))) return;
   $('inStatus').textContent = '翻译中…';
   try {
-    const settings = await runtimeSettings(state.settings, profileId);
+    const settings = await runtimeSettings(state.settings, profileId, { sessionId: state.sessionId });
     const r = await translateSegments({ mode: 'incoming', text: incomingText(), sourceLang: incomingLang(), targetLang: 'zh', tone: 'formal' },
       { index: state.index, ctx: ctx(), settings, cache: state.incomingCache, force, canShare: isCloudProfile(state.settings.profiles[profileId]) ? state.canShare : null,
         timeoutMs: state.settings.timeoutSec * 1000, retries: state.settings.retries });
@@ -209,7 +213,7 @@ async function runLive(force, profileId) {
   setDot('busy', '翻译中');
   $('tgtStatus').textContent = force ? `用 ${state.settings.profiles[profileId].label} 重新生成中…` : '翻译中…';
   try {
-    const settings = await runtimeSettings(state.settings, profileId);
+    const settings = await runtimeSettings(state.settings, profileId, { sessionId: state.sessionId });
     const r = await translateSegments(req, {
       index: state.index, ctx: ctx(), settings, cache: state.cache, overrides: state.overrides, force,
       signal: state.liveAbort.signal, canShare: isCloudProfile(state.settings.profiles[profileId]) ? state.canShare : null,
@@ -381,7 +385,7 @@ async function polish() {
   const current = assembledTarget();
   $('tgtStatus').textContent = `用 ${state.settings.profiles[profileId].label} 润色中…`;
   try {
-    const settings = await runtimeSettings(state.settings, profileId);
+    const settings = await runtimeSettings(state.settings, profileId, { sessionId: state.sessionId });
     const run = await runTask({ task: 'polish', sourceLang: currentTargetLang(), targetLang: currentTargetLang(), tone: $('tone').value, text: current },
       { index: state.index, ctx: ctx(), settings, allowUnresolved: true, timeoutMs: state.settings.timeoutSec * 1000, retries: state.settings.retries });
     const lines = run.result.body.replace(/\r\n?/g, '\n').split('\n');

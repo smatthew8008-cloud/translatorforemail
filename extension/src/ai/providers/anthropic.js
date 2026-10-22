@@ -11,12 +11,15 @@ export const anthropicProvider = {
   async complete({ system, user }, settings, signal) {
     if (!settings.apiKey) throw new AiError('no_credentials');
     const headers = {
+      ...(settings.extraHeaders || {}),
       'content-type': 'application/json',
       'x-api-key': settings.apiKey,
       'anthropic-version': '2023-06-01',
       // 扩展页面直连 API 时需要此头，否则请求会被当作浏览器跨域调用拒绝。
       'anthropic-dangerous-direct-browser-access': 'true'
     };
+    // 兼容 Anthropic 接口的网关（如 OpenCode Go）文档没有写明认证头，因此 x-api-key 与 Bearer 同时发送。
+    if (new URL(trimBase(settings.baseUrl)).hostname !== 'api.anthropic.com') headers.authorization = `Bearer ${settings.apiKey}`;
     const body = {
       model: settings.model,
       max_tokens: Number(settings.maxTokens) || 16000,

@@ -101,3 +101,78 @@ test('设置迁移 v1 → v2：OpenAI 配置与密钥迁到 openai，实时翻�
   assert.deepEqual(again.keyMoves, []);
   assert.equal(again.settings.profiles.openai.model, 'gpt-x');
 });
+
+test('OpenCode Go：按模型自动选接口、发送会话标识，不支持的模型给出提示', async () => {
+  const { opencodeRoute, isFreeModel, mayTrainOn, parseModelList } = await import('../extension/src/ai/providers/opencode.js');
+  const { resolveProfile, DEFAULT_PROFILES } = await import('../extension/src/settings/settings.js');
+  assert.deepEqual(['deepseek-v4.1-flash', 'claude-haiku-5-5', 'qwen3.8-max', 'minimax-m3', 'glm-5.3', 'kimi-k3'].map(m => opencodeRoute(m).endpoint),
+    ['chat', 'anthropic', 'anthropic', 'anthropic', 'chat', 'chat']);
+  for (const m of ['gpt-6-luna', 'grok-4.7', 'muse-spark-1.3-contributor', 'gemini-4-argon-contributor']) assert.equal(opencodeRoute(m).supported, false, m);
+  assert.equal(DEFAULT_PROFILES.opencode, undefined, 'Zen 配置应已移除');
+  const chat = resolveProfile(DEFAULT_PROFILES.opencodego, { sessionId: 'abc' });
+  assert.equal(chat.type, 'openai_compatible');
+  assert.equal(chat.baseUrl, 'https://opencode.ai/inference/go/openai/v1');
+  assert.equal(chat.extraHeaders['x-opencode-session'], 'abc');
+  const haiku = resolveProfile({ ...DEFAULT_PROFILES.opencodego, model: 'claude-haiku-5-5' });
+  assert.equal(haiku.type, 'anthropic');
+  assert.equal(haiku.baseUrl, 'https://opencode.ai/inference/go/anthropic');
+  assert.equal(haiku.fallbacks, false);
+  assert.match(resolveProfile({ ...DEFAULT_PROFILES.opencodego, model: 'gpt-6-luna' }).error, /Responses/);
+  assert.ok(isFreeModel('beam-free') && isFreeModel('step-5-preview') && !isFreeModel('glm-5.3'));
+  assert.ok(mayTrainOn('gemini-4-argon-contributor') && !mayTrainOn('kimi-k3'));
+  assert.deepEqual(parseModelList({ data: [{ id: 'b' }, { id: 'a' }] }), ['a', 'b']);
+  assert.deepEqual(parseModelList(['x', 'x', 'y']), ['x', 'y']);
+});
+
+test('设置迁移：0.2.1 的 OpenCode Zen 配置被移除并清除其密钥；自定义服务保留', () => {
+  const { settings, keyDeletes } = migrateSettings({
+    version: 2, liveProfile: 'opencode', regenProfile: 'custom1',
+    profiles: { openai: { model: 'm' }, opencode: { type: 'gateway', gateway: 'opencode', model: 'x' },
+      custom1: { type: 'anthropic', custom: true, label: 'My API', baseUrl: 'https://x.example/api', model: 'y' } }
+  });
+  assert.equal(settings.profiles.opencode, undefined);
+  assert.deepEqual(keyDeletes, ['opencode']);
+  assert.equal(settings.liveProfile, 'deepseek');
+  assert.equal(settings.regenProfile, 'custom1');
+  assert.equal(settings.profiles.custom1.label, 'My API');
+  assert.equal(settings.profiles.opencodego.gateway, 'opencode-go');
+  assert.equal(settings.profiles.openai.model, 'm');
+});
+
+test('自定义服务：编号、参数名与 JSON 模式按设置发送，附加请求头', async () => {
+  const { newCustomId, makeCustomProfile } = await import('../extension/src/settings/settings.js');
+  const { openAiCompatibleProvider } = await import('../extension/src/ai/providers/openai-compatible.js');
+  assert.equal(newCustomId({ custom1: {}, custom2: {} }), 'custom3');
+  assert.equal(makeCustomProfile(3).label, '自定义服务 3');
+  const calls = [];
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { calls.push({ url, init, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ choices: [{ message: { content: '{}' } }] }), { status: 200 }); };
+  try {
+    const p = { system: 's', user: 'u' };
+    await openAiCompatibleProvider.complete(p, { baseUrl: 'https://router.example/api/v1', model: 'a/b', apiKey: 'k', maxTokens: 500, tokenParam: 'max_completion_tokens', jsonMode: 'on', extraHeaders: { 'x-opencode-session': 's1' } });
+    await openAiCompatibleProvider.complete(p, { baseUrl: 'https://api.deepseek.com', model: 'm', apiKey: 'k', jsonMode: 'off' });
+    assert.equal(calls[0].url, 'https://router.example/api/v1/chat/completions');
+    assert.equal(calls[0].body.max_completion_tokens, 500);
+    assert.deepEqual(calls[0].body.response_format, { type: 'json_object' });
+    assert.equal(calls[0].init.headers['x-opencode-session'], 's1');
+    assert.equal(calls[1].body.response_format, undefined, 'jsonMode off 应覆盖默认');
+    assert.equal(calls[1].body.max_tokens, 4000);
+  } finally { globalThis.fetch = orig; }
+});
+
+test('Anthropic 适配器：经网关时附带 Bearer 认证，且不发送 effort/fallbacks', async () => {
+  const { anthropicProvider } = await import('../extension/src/ai/providers/anthropic.js');
+  const calls = [];
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { calls.push({ url, init, body: JSON.parse(init.body) }); return new Response(JSON.stringify({ content: [{ type: 'text', text: '{"body":"ok"}' }], stop_reason: 'end_turn' }), { status: 200 }); };
+  try {
+    await anthropicProvider.complete({ system: 's', user: 'u' }, { baseUrl: 'https://opencode.ai/inference/go/anthropic', model: 'claude-sonnet-5-5', apiKey: 'k', fallbacks: false });
+    await anthropicProvider.complete({ system: 's', user: 'u' }, { baseUrl: 'https://api.anthropic.com', model: 'claude-opus-5-5', apiKey: 'k', effort: 'medium', fallbacks: true });
+    assert.equal(calls[0].url, 'https://opencode.ai/inference/go/anthropic/v1/messages');
+    assert.equal(calls[0].init.headers.authorization, 'Bearer k');
+    assert.equal(calls[0].body.output_config, undefined);
+    assert.equal(calls[0].body.fallbacks, undefined);
+    assert.equal(calls[1].init.headers.authorization, undefined);
+    assert.equal(calls[1].body.fallbacks, 'default');
+  } finally { globalThis.fetch = orig; }
+});

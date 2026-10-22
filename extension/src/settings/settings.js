@@ -3,12 +3,39 @@
 // 用户可选择保存到本地配置（明确提示：普通扩展存储不是安全凭据库，未加密）。
 
 import { PROVIDERS } from '../ai/pipeline.js';
+import { OPENCODE_GO_BASE, CLIENT_ID, opencodeRoute, ENDPOINT_LABEL } from '../ai/providers/opencode.js';
+
+// 网关配置 → 实际调用的类型与地址。不支持的模型返回 {error}。
+// opts.sessionId：同一个工作台窗口内固定（OpenCode Go 要求每次会话发送固定的 x-opencode-session）。
+export function resolveProfile(p, opts = {}) {
+  if (p?.gateway !== 'opencode-go') return p;
+  const r = opencodeRoute(p.model);
+  if (!r.supported) return { ...p, error: `模型“${p.model}”在 OpenCode Go 上使用${ENDPOINT_LABEL[r.endpoint]}，请换一个模型（如 DeepSeek、GLM、Kimi、Qwen、MiniMax 或 Claude Haiku）` };
+  // 网关是否接受 Anthropic 专有参数未说明，因此不发送 effort 与服务端 fallbacks。
+  return {
+    ...p, type: r.type, baseUrl: r.baseUrl, endpoint: r.endpoint, effort: undefined, fallbacks: false,
+    extraHeaders: { 'x-opencode-session': opts.sessionId || 'settings-test', 'x-client': CLIENT_ID }
+  };
+}
+
+// “自定义服务”配置的编号 id
+export function newCustomId(profiles) {
+  let n = 1;
+  while (profiles[`custom${n}`]) n++;
+  return `custom${n}`;
+}
+
+export function makeCustomProfile(n) {
+  return { type: 'openai_compatible', custom: true, label: `自定义服务 ${n}`, baseUrl: '', model: '', maxTokens: 4000, jsonMode: 'auto', tokenParam: 'max_tokens' };
+}
 
 // 服务配置：type 决定调用哪个适配器；同一类型可有多个配置（如 DeepSeek 与 OpenAI 都是 OpenAI 兼容接口）。
 export const DEFAULT_PROFILES = {
   deepseek: { type: 'openai_compatible', label: 'DeepSeek', baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', maxTokens: 4000 },
   openai: { type: 'openai_compatible', label: 'OpenAI', baseUrl: 'https://api.openai.com/v1', model: '', maxTokens: 8000 },
   claude: { type: 'anthropic', label: 'Claude', ...PROVIDERS.anthropic.defaults },
+  // OpenCode Go：包月网关，实际接口按模型自动选择（见 providers/opencode.js）。
+  opencodego: { type: 'gateway', gateway: 'opencode-go', label: 'OpenCode Go', baseUrl: OPENCODE_GO_BASE, model: 'deepseek-v4.1-flash', maxTokens: 4000 },
   local: { type: 'openai_compatible', label: '本地模型', baseUrl: 'http://localhost:11434/v1', model: '', maxTokens: 4000 },
   mock: { type: 'mock', label: '模拟服务（不产生真实译文）', delayMs: 300 }
 };
@@ -37,8 +64,14 @@ export function migrateSettings(old) {
   if (old.version === 2) {
     Object.assign(s, old);
     s.profiles = structuredClone(DEFAULT_PROFILES);
-    for (const [id, p] of Object.entries(old.profiles || {})) s.profiles[id] = { ...(DEFAULT_PROFILES[id] || {}), ...p };
-    return { settings: s, keyMoves };
+    const keyDeletes = [];
+    for (const [id, p] of Object.entries(old.profiles || {})) {
+      // 0.2.1 的 OpenCode Zen 已改为 OpenCode Go：移除旧配置与旧密钥（文档未说明两者密钥通用）。
+      if (p?.gateway === 'opencode') { keyDeletes.push(id); continue; }
+      s.profiles[id] = { ...(DEFAULT_PROFILES[id] || {}), ...p };
+    }
+    for (const k of ['liveProfile', 'regenProfile']) if (!s.profiles[s[k]]) s[k] = k === 'liveProfile' ? 'deepseek' : 'openai';
+    return { settings: s, keyMoves, keyDeletes };
   }
   for (const k of ['timeoutSec', 'retries', 'defaultTargetLang', 'defaultTone', 'defaultDomains', 'rememberKey', 'cloudConsent']) {
     if (old[k] !== undefined) s[k] = old[k];
@@ -64,7 +97,14 @@ const keyName = id => `apiKey:${id}`;
 
 export async function loadSettings() {
   const { settings } = await messenger.storage.local.get('settings');
-  const { settings: s, keyMoves } = migrateSettings(settings);
+  const { settings: s, keyMoves, keyDeletes = [] } = migrateSettings(settings);
+  if (keyDeletes.length) {
+    for (const id of keyDeletes) {
+      await messenger.storage.session.remove(keyName(id));
+      await messenger.storage.local.remove(keyName(id));
+    }
+    await saveSettings(s);
+  }
   if (settings && settings.version !== 2) {
     for (const [from, to] of keyMoves) {
       for (const area of [messenger.storage.session, messenger.storage.local]) {
@@ -98,9 +138,10 @@ export async function setApiKey(profileId, key, remember) {
 }
 
 // 组装某个服务配置的运行参数（含密钥），仅在内存中使用。
-export async function runtimeSettings(s, profileId) {
-  const p = s.profiles[profileId];
-  if (!p) throw new Error(`未知服务配置 ${profileId}`);
+export async function runtimeSettings(s, profileId, opts = {}) {
+  if (!s.profiles[profileId]) throw new Error(`未知服务配置 ${profileId}`);
+  const p = resolveProfile(s.profiles[profileId], opts);
+  if (p.error) throw new Error(p.error);
   const out = { ...p, provider: p.type, profileId };
   if (p.type !== 'mock') out.apiKey = await getApiKey(profileId);
   return out;
@@ -108,10 +149,12 @@ export async function runtimeSettings(s, profileId) {
 
 // 服务是否已可用：模拟服务总是可用；其他需要模型名，云端还需要密钥。
 export async function profileReady(s, profileId) {
-  const p = s.profiles[profileId];
-  if (!p) return { ok: false, reason: '未知服务' };
+  if (!s.profiles[profileId]) return { ok: false, reason: '未知服务' };
+  if (!s.profiles[profileId].model && s.profiles[profileId].type !== 'mock') return { ok: false, reason: '未填写模型名称' };
+  const p = resolveProfile(s.profiles[profileId]);
+  if (p.error) return { ok: false, reason: p.error };
   if (p.type === 'mock') return { ok: true };
-  if (!p.model) return { ok: false, reason: '未填写模型名称' };
+  try { new URL(p.baseUrl); } catch { return { ok: false, reason: '未填写或地址无效' }; }
   if (isCloudProfile(p) && !(await getApiKey(profileId))) return { ok: false, reason: '未填写 API 密钥' };
   if (!(await hasHostPermission(p.baseUrl))) return { ok: false, reason: '尚未授权访问该地址', needsPermission: true };
   return { ok: true };

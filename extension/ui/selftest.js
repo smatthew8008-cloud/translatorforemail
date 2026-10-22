@@ -266,6 +266,46 @@ async function uiTests(tabId) {
     results.push({ name: '工作台界面端到端（已跳过：仅在自动化临时配置文件中运行）', ok: true, ms: 0 });
     return;
   }
+  await check('设置页：OpenCode Go 卡片（接口路由、风险提示）与“添加自定义服务”', async () => {
+    const tab = await messenger.tabs.create({ url: messenger.runtime.getURL('ui/options.html') });
+    try {
+      const v = await waitFor(() => messenger.extension.getViews().find(w => { try { return w.location.pathname.endsWith('/ui/options.html') && w.document.querySelector('.card[data-profile="opencodego"]'); } catch { return false; } }));
+      const doc = v.document;
+      assert(!doc.querySelector('.card[data-profile="opencode"]'), 'OpenCode Zen 卡片应已移除');
+      const card = doc.querySelector('.card[data-profile="opencodego"]');
+      assert(/编程助手/.test(card.textContent), '应显示 Go 用途风险提示');
+      const model = card.querySelector('input[list]');
+      const warn = card.querySelector('.route').nextElementSibling;
+      const set = m => { model.value = m; model.dispatchEvent(new v.Event('input')); return card.querySelector('.route').textContent; };
+      assert(/OpenAI 兼容接口/.test(set('deepseek-v4.1-flash')), '默认模型应走 OpenAI 兼容接口');
+      assert(/Anthropic 接口/.test(set('qwen3.8-max')));
+      assert(/不支持/.test(set('gpt-6-luna')));
+      set('beam-free');
+      assert(!warn.hidden, '免费模型应显示配额提醒');
+      set('glm-5.3');
+      assert(warn.hidden);
+      // 添加自定义服务
+      const before = doc.querySelectorAll('.card').length;
+      doc.getElementById('addCustom').click();
+      const custom = await waitFor(() => doc.querySelectorAll('.card').length === before + 1 && doc.querySelector('.card[data-profile^="custom"]'));
+      assert(/自定义服务 \d/.test(custom.querySelector('h3').textContent));
+      assert([...doc.getElementById('liveProfile').options].some(o => /自定义服务/.test(o.textContent)), '新服务应出现在默认服务选择中');
+      const type = custom.querySelector('select');
+      const tokenParam = [...custom.querySelectorAll('select')].find(sel => [...sel.options].some(o => o.value === 'max_completion_tokens'));
+      assert(!tokenParam.hidden);
+      type.value = 'anthropic';
+      type.dispatchEvent(new v.Event('change'));
+      assert(tokenParam.hidden, '切换到 Anthropic 后应隐藏 OpenAI 专用选项');
+      v.confirm = () => true;
+      [...custom.querySelectorAll('button')].find(b => b.textContent === '删除此服务').click();
+      await waitFor(() => !doc.querySelector('.card[data-profile^="custom"]'));
+      return [...doc.querySelectorAll('.card h3')].map(e => e.firstChild.textContent).join(' / ');
+    } finally {
+      const self = await messenger.tabs.getCurrent();
+      await messenger.tabs.remove(tab.id);
+      if (self) await messenger.tabs.update(self.id, { active: true });
+    }
+  });
   let view;
   await check('工作台：打开绑定撰写窗口的工作台（新邮件双栏）', async () => {
     view = await openWorkbench(`compose=${tabId}`);

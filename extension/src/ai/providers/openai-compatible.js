@@ -21,7 +21,7 @@ export const openAiCompatibleProvider = {
 
   async complete({ system, user }, settings, signal) {
     if (!settings.model) throw new AiError('bad_request', '未填写模型名称');
-    const headers = { 'content-type': 'application/json' };
+    const headers = { 'content-type': 'application/json', ...(settings.extraHeaders || {}) };
     if (settings.apiKey) headers.authorization = `Bearer ${settings.apiKey}`;
     const base = trimBase(settings.baseUrl);
     const body = {
@@ -30,9 +30,12 @@ export const openAiCompatibleProvider = {
       stream: false
     };
     // OpenAI 官方接口的新模型不再接受 max_tokens，须用 max_completion_tokens；本地兼容服务仍用 max_tokens。
-    body[isOpenAiHost(base) ? 'max_completion_tokens' : 'max_tokens'] = Number(settings.maxTokens) || 4000;
-    // 支持 JSON 模式的服务强制只返回 JSON 对象（系统提示中已包含 “JSON” 字样和格式示例）。
-    if (supportsJsonMode(base)) body.response_format = { type: 'json_object' };
+    // 自定义服务可在设置中指定参数名。
+    const tokenParam = settings.tokenParam || (isOpenAiHost(base) ? 'max_completion_tokens' : 'max_tokens');
+    body[tokenParam] = Number(settings.maxTokens) || 4000;
+    // JSON 模式：自定义服务可强制开/关；默认只对官方文档确认支持的服务开启（系统提示中已含 “JSON” 字样和格式示例）。
+    const json = settings.jsonMode === 'on' ? true : settings.jsonMode === 'off' ? false : supportsJsonMode(base);
+    if (json) body.response_format = { type: 'json_object' };
     const res = await fetch(`${base}/chat/completions`, { method: 'POST', headers, body: JSON.stringify(body), signal });
     const text = await res.text();
     if (!res.ok) throw fromHttp(res.status, text);

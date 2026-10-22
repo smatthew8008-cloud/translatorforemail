@@ -1,5 +1,16 @@
 # 变更记录
 
+## 0.2.2（2026-10-22）
+
+- OpenCode Zen 替换为 OpenCode Go（包月订阅）：接口地址 `https://opencode.ai/inference/go/...`，按模型自动选择 OpenAI 兼容或 Anthropic 接口；按官方要求标明客户端身份并为每个工作台窗口发送固定的 `x-opencode-session`；设置页与首次使用时提示“Go 为编程助手设计、流量受滥用监控”的账号风险。0.2.1 的 Zen 配置与密钥在升级时自动移除。
+- 新增“自定义服务”，可添加多个：名称、接口类型（OpenAI 兼容 / Anthropic 兼容）、地址、模型、密钥、输出长度参数名、JSON 模式；OpenAI 兼容服务可获取模型列表；可删除。
+
+## 0.2.1（2026-10-22）
+
+- 新增 OpenCode Zen 服务：一把密钥使用多家模型；设置页可获取模型列表，按模型自动选择接口（DeepSeek/Qwen/GLM/Kimi 等走 OpenAI 兼容接口，Claude 等走 Anthropic 接口）；GPT/Grok/Gemini 在 OpenCode 上使用 Responses/Google 接口，本版暂不支持并给出提示。
+- 选择免费模型时提醒数据可能被用于改进模型。
+- Anthropic 适配器经第三方网关时同时发送 Bearer 认证，不发送 effort 与服务端 fallbacks。
+
 ## 0.2.0（2026-10-22）
 
 - 新的“工作台”取代原来的助手窗口，新邮件与回复统一使用：来信“原文 | 中文”逐段对照 → “创建回复”展开编写区；左写中文、右侧逐行实时译文（停顿后自动翻译，只重译改动的行，按内容缓存）。
