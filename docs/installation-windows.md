@@ -6,12 +6,12 @@
 
 1. 打开 Thunderbird → 右上角菜单 ☰ → **附加组件和主题**（或 `Ctrl+Shift+A`）。
 2. 点击齿轮图标 ⚙ → **从文件安装附加组件…**。
-3. 选择 `N:\claude\TRANSFOREMAIL\dist\tb-ai-bilingual-assistant-0.2.2.xpi`，确认权限后安装。
+3. 选择 `N:\claude\TRANSFOREMAIL\dist\tb-ai-bilingual-assistant-0.2.3.xpi`，确认权限后安装。
 4. 安装完成后会自动打开“设置”页。
 
 说明：
 - XPI 没有经过 Mozilla 签名。Thunderbird 默认允许安装未签名的扩展；如果企业策略禁止，需要 IT 放行。
-- 校验文件：`dist\tb-ai-bilingual-assistant-0.2.2.xpi.sha256`。可在 PowerShell 中运行 `Get-FileHash <xpi> -Algorithm SHA256` 核对。
+- 校验文件：`dist\tb-ai-bilingual-assistant-0.2.3.xpi.sha256`。可在 PowerShell 中运行 `Get-FileHash <xpi> -Algorithm SHA256` 核对。
 
 扩展申请的权限及用途：
 
@@ -31,10 +31,10 @@
 
 | 服务 | 适用 | 需要填写 |
 | --- | --- | --- |
-| DeepSeek | 实时翻译的默认服务（便宜） | 地址 `https://api.deepseek.com`、模型名（默认 `deepseek-flash`，以官方文档为准）、API 密钥 |
+| DeepSeek | 便宜的实时翻译服务 | 地址 `https://api.deepseek.com`、模型名（默认 `deepseek-flash`，以官方文档为准）、API 密钥 |
 | OpenAI | 重新生成/润色的默认服务 | 地址 `https://api.openai.com/v1`、模型名、API 密钥 |
 | Claude | 重新生成/润色 | 地址 `https://api.anthropic.com`、模型名（默认 `claude-opus-5-5`）、API 密钥 |
-| OpenCode Go | 包月订阅，一把密钥用多家模型 | 只需 API 密钥（在 opencode.ai/console 订阅 Go 后获取）；点“获取模型列表”选模型。DeepSeek/GLM/Kimi/MiMo/LongCat、Qwen3.8、MiniMax M3、Claude Haiku 5.5 等可用；GPT/Grok/Muse/Gemini 在 Go 上走其他接口，本版不支持。**注意：OpenCode 说明 Go 为编程助手设计、流量受滥用监控，用于邮件翻译有账号受限风险** |
+| OpenCode Go | **实时翻译的默认服务**；包月订阅，一把密钥用多家模型 | 只需 API 密钥（在 opencode.ai/console 订阅 Go 后获取）；点“获取模型列表”选模型。DeepSeek/GLM/Kimi/MiMo/LongCat、Qwen3.8、MiniMax M3、Claude Haiku 5.5 等可用；GPT/Grok/Muse/Gemini 在 Go 上走其他接口，本版不支持。**注意：OpenCode 说明 Go 为编程助手设计、流量受滥用监控，用于邮件翻译有账号受限风险** |
 | 自定义服务（可添加多个） | 其他任何兼容的模型服务 | 点设置页底部“＋ 添加自定义服务”：填名称、接口类型（OpenAI 兼容 / Anthropic 兼容）、地址、模型名、密钥；OpenAI 兼容服务可点“获取模型列表”，并可指定输出长度参数名与是否开启 JSON 模式；不需要时可删除 |
 | 本地模型 | Ollama、LM Studio 等 OpenAI 兼容服务 | 地址（如 `http://localhost:11434/v1`）、模型名 |
 | 模拟服务 | 无密钥时测试流程；**不产生真实译文** | 无 |
@@ -42,7 +42,7 @@
 每个服务的配置步骤：填写 → **保存并授权访问该地址**（Thunderbird 会弹出权限确认）→ **连接测试**（只发送一句不含个人信息的测试文字）。卡片标题旁会显示“✔ 可用”或缺什么。
 
 设置页顶部的“默认使用”可以指定：
-- **实时翻译**：写邮件时自动调用的服务，默认 DeepSeek；
+- **实时翻译**：写邮件时自动调用的服务，默认 OpenCode Go（可改为 DeepSeek 等任何已配置的服务）；
 - **重新生成 / 润色**：效果不佳时一键改用的服务，默认 OpenAI；
 - **停顿多久后翻译**：默认 1500 毫秒。
 

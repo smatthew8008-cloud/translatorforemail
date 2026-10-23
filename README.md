@@ -2,7 +2,7 @@
 
 面向医疗器械行业（心胸外科、神经外科、手术器械及一次性耗材）的 Thunderbird 扩展。可以把中文要点写成英文或德文商务邮件，支持翻译、润色和来信回复；内置离线的本地中英德术语库，提供固定译法和生成后校验。
 
-- 安装包：`dist/tb-ai-bilingual-assistant-0.2.2.xpi`（附 `.sha256`）
+- 安装包：`dist/tb-ai-bilingual-assistant-0.2.3.xpi`（附 `.sha256`）
 - 需求与开发计划：`Thunderbird_AI_Bilingual_Assistant_CLAUDE.md`（`CLAUDE.md` 为同一份副本）
 
 | 文档 | 内容 |

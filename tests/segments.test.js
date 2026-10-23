@@ -89,10 +89,10 @@ test('手改译文后整篇重新校验', () => {
     });
 });
 
-test('设置迁移 v1 → v2：OpenAI 配置与密钥迁到 openai，实时翻译默认 DeepSeek', () => {
+test('设置迁移 v1 → v2：OpenAI 配置与密钥迁到 openai，实时翻译默认 OpenCode Go', () => {
   const { settings, keyMoves } = migrateSettings({ provider: 'openai_compatible', providers: { openai_compatible: { baseUrl: 'https://api.openai.com/v1', model: 'gpt-x', maxTokens: 4000 } }, defaultTargetLang: 'de' });
   assert.equal(settings.profiles.openai.model, 'gpt-x');
-  assert.equal(settings.liveProfile, 'deepseek');
+  assert.equal(settings.liveProfile, 'opencodego');
   assert.equal(settings.regenProfile, 'openai');
   assert.equal(settings.defaultTargetLang, 'de');
   assert.deepEqual(keyMoves, [['openai_compatible', 'openai']]);
@@ -132,7 +132,7 @@ test('设置迁移：0.2.1 的 OpenCode Zen 配置被移除并清除其密钥；
   });
   assert.equal(settings.profiles.opencode, undefined);
   assert.deepEqual(keyDeletes, ['opencode']);
-  assert.equal(settings.liveProfile, 'deepseek');
+  assert.equal(settings.liveProfile, 'opencodego');
   assert.equal(settings.regenProfile, 'custom1');
   assert.equal(settings.profiles.custom1.label, 'My API');
   assert.equal(settings.profiles.opencodego.gateway, 'opencode-go');
@@ -175,4 +175,15 @@ test('Anthropic 适配器：经网关时附带 Bearer 认证，且不发送 effo
     assert.equal(calls[1].init.headers.authorization, undefined);
     assert.equal(calls[1].body.fallbacks, 'default');
   } finally { globalThis.fetch = orig; }
+});
+
+test('默认实时翻译改为 OpenCode Go：只迁移仍是旧默认值的设置，一次性', () => {
+  const base = { version: 2, regenProfile: 'openai', profiles: {} };
+  assert.equal(migrateSettings({ ...base, liveProfile: 'deepseek' }).settings.liveProfile, 'opencodego', '旧默认值应迁移');
+  assert.equal(migrateSettings({ ...base, liveProfile: 'claude' }).settings.liveProfile, 'claude', '用户手动选择应保留');
+  const migrated = migrateSettings({ ...base, liveProfile: 'deepseek' }).settings;
+  assert.equal(migrated.defaultsVersion, 2);
+  // 迁移后用户又手动改回 DeepSeek：不再被改动
+  assert.equal(migrateSettings({ ...migrated, liveProfile: 'deepseek' }).settings.liveProfile, 'deepseek');
+  assert.equal(migrateSettings(undefined).settings.liveProfile, 'opencodego', '新安装默认 OpenCode Go');
 });

@@ -1,4 +1,4 @@
-# 验收报告（2026-10-21，版本 0.1.0；2026-10-22 更新至 0.2.2）
+# 验收报告（2026-10-21，版本 0.1.0；2026-10-22 更新至 0.2.3）
 
 测试环境：Windows 10 Pro 10.0.19045；Thunderbird ESR 153.5.1（build 20261020144802）；单元测试运行时为 Node v24.21.0（VS Code 内置）。
 
@@ -6,9 +6,9 @@
 
 | 类别 | 命令 | 结果 |
 | --- | --- | --- |
-| 单元测试（53 项，含 OpenCode Go 接口路由、自定义服务，含分段实时翻译、设置迁移、10 万词条性能、真实 MeSH/EMDN 数据包解析） | `sh tools/node.sh --test tests/*.test.js` | **53/53 通过** |
+| 单元测试（54 项，含 OpenCode Go 接口路由、自定义服务，含分段实时翻译、设置迁移、10 万词条性能、真实 MeSH/EMDN 数据包解析） | `sh tools/node.sh --test tests/*.test.js` | **54/54 通过** |
 | Thunderbird 内端到端自检（35 项，含设置页 OpenCode Go 卡片与添加自定义服务，含工作台界面：来信对照、创建回复、实时双栏、手改保留、歧义选择、选中加词典、锁定冲突阻止写入、重新生成、写入/更新回复草稿） | `sh tools/node.sh tools/tb-e2e.js` | **35/35 通过**；报告 `data/build/e2e/selftest-report.json`，截图在同一目录 |
-| 真实环境（用户本机） | — | 0.1.1：OpenAI 连接测试与生成成功（用户确认）。0.2.0：工作台与 DeepSeek 实时翻译正常；0.2.2：OpenCode Go 与自定义服务连接测试和翻译正常（2026-10-22 用户确认） |
+| 真实环境（用户本机） | — | 0.1.1：OpenAI 连接测试与生成成功（用户确认）。0.2.0：工作台与 DeepSeek 实时翻译正常；0.2.2：OpenCode Go 与自定义服务连接测试和翻译正常（2026-10-22 用户确认）；0.2.3：实时翻译默认使用 OpenCode Go（2026-10-23 用户确认） |
 | XPI 构建（全部 JS 语法检查 + 确定性打包） | `sh tools/node.sh tools/build-xpi.js` | 通过，见 §4 |
 
 端到端测试在**临时配置文件**中运行（本地账户、无发信服务器），不接触真实邮箱。“模拟服务”**不产生真实译文**，只用来验证流程、约束和校验。
@@ -51,7 +51,7 @@
 
 ## 4. 交付物
 
-- XPI：`dist/tb-ai-bilingual-assistant-0.2.2.xpi`（SHA-256 见同名 `.sha256` 文件）
+- XPI：`dist/tb-ai-bilingual-assistant-0.2.3.xpi`（SHA-256 见同名 `.sha256` 文件）
 - 源码：`extension/`、`tools/`、`tests/`
 - 来源数据包（本地使用，不分发）：`data/build/mesh-2026-medtech.json`、`data/build/emdn-2026-medtech.json`；生成报告在 `data/manifests/`
 - 示例词典：`data/samples/my-dictionary-sample.csv`（虚构或待审核内容，仅演示格式）

@@ -43,7 +43,8 @@ export const DEFAULT_PROFILES = {
 export const DEFAULT_SETTINGS = {
   version: 2,
   profiles: DEFAULT_PROFILES,
-  liveProfile: 'deepseek',     // 实时翻译默认用便宜的服务
+  liveProfile: 'opencodego',   // 实时翻译默认服务（用户指定 OpenCode Go）；设置页可改
+  defaultsVersion: 2,          // 默认值版本：用于一次性把“仍是旧默认值”的设置迁移到新默认值
   regenProfile: 'openai',      // “重新生成”默认用更强的服务
   liveDelayMs: 1500,
   timeoutSec: 90,
@@ -70,7 +71,10 @@ export function migrateSettings(old) {
       if (p?.gateway === 'opencode') { keyDeletes.push(id); continue; }
       s.profiles[id] = { ...(DEFAULT_PROFILES[id] || {}), ...p };
     }
-    for (const k of ['liveProfile', 'regenProfile']) if (!s.profiles[s[k]]) s[k] = k === 'liveProfile' ? 'deepseek' : 'openai';
+    // 默认值 v1 → v2：实时翻译默认从 DeepSeek 改为 OpenCode Go。只迁移仍是旧默认值的设置，用户手动选过的保持不变。
+    if ((old.defaultsVersion || 1) < 2 && s.liveProfile === 'deepseek') s.liveProfile = DEFAULT_SETTINGS.liveProfile;
+    s.defaultsVersion = DEFAULT_SETTINGS.defaultsVersion;
+    for (const k of ['liveProfile', 'regenProfile']) if (!s.profiles[s[k]]) s[k] = DEFAULT_SETTINGS[k];
     return { settings: s, keyMoves, keyDeletes };
   }
   for (const k of ['timeoutSec', 'retries', 'defaultTargetLang', 'defaultTone', 'defaultDomains', 'rememberKey', 'cloudConsent']) {
@@ -105,6 +109,8 @@ export async function loadSettings() {
     }
     await saveSettings(s);
   }
+  // 默认值迁移只做一次：立即保存，之后用户手动改回 DeepSeek 也不会再被改动。
+  if (settings && settings.version === 2 && (settings.defaultsVersion || 1) < s.defaultsVersion) await saveSettings(s);
   if (settings && settings.version !== 2) {
     for (const [from, to] of keyMoves) {
       for (const area of [messenger.storage.session, messenger.storage.local]) {
