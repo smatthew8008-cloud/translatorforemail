@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "description": "__MSG_extDescription__",
-  "version": "0.2.3",
+  "version": "0.3.1",
   "default_locale": "zh_CN",
   "author": "TRANSFOREMAIL",
   "browser_specific_settings": {
@@ -24,6 +24,6 @@
     "default_icon": "icons/icon.svg"
   },
   "options_ui": { "page": "ui/options.html", "open_in_tab": true },
-  "permissions": ["compose", "messagesRead", "storage", "unlimitedStorage", "scripting"],
+  "permissions": ["compose", "messagesRead", "storage", "unlimitedStorage", "scripting", "menus"],
   "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*"]
 }

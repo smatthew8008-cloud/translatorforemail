@@ -3,13 +3,14 @@
 
 import { TermStore } from '../src/storage/db.js';
 import { TermIndex } from '../src/terminology/engine.js';
-import { parsePackage } from '../src/terminology/importer.js';
+import { parsePackage, buildSyncFile, parseSyncFile, analyzeSync, resolveSync } from '../src/terminology/importer.js';
 import { normalizeEntry } from '../src/terminology/model.js';
 import { runTask } from '../src/ai/pipeline.js';
 import { readDraft, applyToDraft, undoApply, createReplyDraft } from '../src/compose/compose.js';
 import { readMessage } from '../src/compose/message.js';
 import { h } from '../src/app.js';
 import { loadSettings, saveSettings } from '../src/settings/settings.js';
+import { sanitizeSignatureHtml, trimEmptyEdges, newSignature, saveSignatures, loadSignatures, signatureBlock, signatureText } from '../src/signatures/signatures.js';
 
 const params = new URLSearchParams(location.search);
 const results = [];
@@ -195,6 +196,7 @@ async function composeTests() {
     assert(!r.ok && ['no_selection', 'selection_changed'].includes(r.reason), JSON.stringify(r));
   });
   results.composeTabId = tab.id;
+  await signatureTests(tab.id);
   await uiTests(tab.id);
   await incomingTests();
 }
@@ -387,13 +389,40 @@ async function uiTests(tabId) {
     assert(segTexts(d)[0] === 'Dear valued customer,', '手改行被覆盖');
     return status;
   });
-  await check('写入撰写窗口（插入开头）→ 签名保留 → 撤销', async () => {
+  await check('主题：填写中文主题后自动翻译（正文无改动时也翻译，主题术语生效）', async () => {
+    const s = d.getElementById('subjectSrc');
+    s.value = '报价'; s.dispatchEvent(new view.Event('input'));
+    await waitFor(() => /quotation/.test(d.getElementById('subjectOut').value));
+    return d.getElementById('subjectOut').value;
+  });
+  await check('润色：逐行对比 → 采用（不锁定）→ 还能再次重新生成', async () => {
+    d.getElementById('polish').click();
+    const ok = await waitFor(() => d.getElementById('dlg').open && d.querySelector('#dlgButtons button[value="ok"]'));
+    assert(d.querySelectorAll('#dlgBody .grid2 .r').length >= 3, '应逐行对比');
+    ok.click();
+    await waitFor(() => segTexts(d).every(t => t.startsWith('[POLISHED]')) && !d.getElementById('dlg').open);
+    assert(!d.querySelector('#tgt .seg.edited'), '润色结果不应被当作手改锁定');
+    assert([...d.querySelectorAll('#tgt .seg .by')].some(b => b.textContent === '润色'), '应标注“润色”');
+    d.getElementById('regen').click();
+    await waitFor(() => segTexts(d).every(t => t.startsWith('[MOCK-EN]')));
+  });
+  await check('写入撰写窗口：附所选签名 + 同时应用主题 → 一次撤销全部恢复', async () => {
+    const sigs = await loadSignatures();
+    assert(sigs.length, '需要已保存的签名');
+    const sel = d.getElementById('sigSelect');
+    await waitFor(() => sel.options.length > 1);
+    sel.value = sigs[0].id; sel.dispatchEvent(new view.Event('change'));
+    assert(d.getElementById('applySubjectOnWrite').checked, '新邮件默认应同时应用主题');
+    const before = await messenger.compose.getComposeDetails(tabId);
     d.getElementById('writeTop').click();
-    const body = await waitFor(async () => { const x = await readDraft(tabId); return x.body.includes('[MOCK-EN]') && x.body; });
-    assert(/签名ABC/.test(body) && /Dear valued customer/.test(body), '写入内容或签名异常');
+    const after = await waitFor(async () => { const x = await readDraft(tabId); return x.body.includes('[MOCK-EN]') && x; });
+    assert(/签名ABC/.test(after.body) && /tbai-signature/.test(after.body) && /Max Muster/.test(after.body), '写入内容或签名异常');
+    assert(after.body.indexOf('[MOCK-EN]') < after.body.indexOf('tbai-signature'), '签名应在译文之后');
+    assert(after.subject === d.getElementById('subjectOut').value, `主题未应用：${after.subject}`);
     await waitFor(() => !d.getElementById('undo').disabled);
     d.getElementById('undo').click();
-    await waitFor(async () => !(await readDraft(tabId)).body.includes('[MOCK-EN]'));
+    const back = await waitFor(async () => { const x = await readDraft(tabId); return !x.body.includes('[MOCK-EN]') && x; });
+    assert(back.subject === before.subject, '撤销应恢复原主题');
   });
 }
 
@@ -415,6 +444,12 @@ async function workbenchReplyTests(messageId) {
     d.getElementById('startReply').click();
     assert(!d.getElementById('editorSec').hidden && d.getElementById('incomingSec').classList.contains('compact'));
     assert(/^Re: Anfrage Sternumspreizer/.test(d.getElementById('subjectOut').value), d.getElementById('subjectOut').value);
+    assert(!d.getElementById('applySubjectOnWrite').checked, '回复时默认不应用新主题');
+    const subj = d.getElementById('subjectSrc');
+    subj.value = '新报价'; subj.dispatchEvent(new view.Event('input'));
+    await waitFor(() => /^Re: \[MOCK\]/.test(d.getElementById('subjectOut').value));
+    subj.value = ''; subj.dispatchEvent(new view.Event('input'));
+    assert(/^Re: Anfrage Sternumspreizer/.test(d.getElementById('subjectOut').value), '清空中文主题应恢复 Re: 原主题');
     const src = d.getElementById('src');
     src.value = '尊敬的 Beispiel 博士：\n感谢询价，20 套胸骨牵开器可在 4 周内交货。\n此致';
     src.dispatchEvent(new view.Event('input'));
@@ -502,6 +537,7 @@ async function runAllInner(withCompose) {
   results.composeTabId = undefined;
   const startedAt = new Date().toISOString();
   await storeTests();
+  await syncTests();
   const pkgs = (params.get('pkgs') || '').split(',').filter(u => /^http:\/\/127\.0\.0\.1:\d+\/pkg\/[\w.-]+$/.test(u));
   if (pkgs.length) await realPackageTests(pkgs);
   await perfTests();
@@ -522,3 +558,97 @@ async function runAllInner(withCompose) {
 document.getElementById('run').addEventListener('click', () => runAll(false));
 document.getElementById('runCompose').addEventListener('click', () => runAll(true));
 if (params.get('auto') === '1') runAll(params.get('compose') === '1');
+
+// ---------- 签名：编辑器、净化、插入到光标处；词典多设备同步 ----------
+const SIG_FIXTURE = '<p><br></p><div class="moz-signature">--<div><b><font size="4">Max Muster</font></b></div><div><font size="2">Mobile: +49 170 0000000</font></div>' +
+  '<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==" width="151" height="80" alt="">' +
+  '<img src="x" onerror="alert(1)"><script>alert(2)</script><a href="javascript:alert(3)">bad</a><a href="https://www.example.com">web</a></div>';
+
+async function signatureTests(tabId) {
+  if (params.get('auto') !== '1') return; // 只在临时配置文件中运行：会写入签名存储
+  let sig;
+  await check('签名：导入的 HTML 被净化（脚本/事件/危险链接移除，图片与格式保留）', async () => {
+    const clean = trimEmptyEdges(sanitizeSignatureHtml(SIG_FIXTURE));
+    assert(!/script|onerror|javascript:/i.test(clean), clean);
+    assert(/data:image\/png;base64/.test(clean) && /Max Muster/.test(clean) && /https:\/\/www\.example\.com/.test(clean), '应保留图片、文字与安全链接');
+    assert(!/^<p><br><\/p>/.test(clean), '应去掉开头空段落');
+    sig = { ...newSignature(1), name: '销售', purpose: '报价邮件', html: clean, lineHeight: 1.5 };
+    await saveSignatures([sig]);
+  });
+  await check('签名管理页：编辑字号与行间距、源码模式净化、保存', async () => {
+    const tab = await messenger.tabs.create({ url: messenger.runtime.getURL('ui/signatures.html') });
+    try {
+      const v = await waitFor(() => messenger.extension.getViews().find(w => { try { return w.location.pathname.endsWith('/ui/signatures.html') && w.document.querySelector('.sigitem'); } catch { return false; } }));
+      const d = v.document;
+      const ed = d.getElementById('editor');
+      assert(/Max Muster/.test(ed.textContent) && ed.querySelector('img[src^="data:image/png"]'), '应载入已保存签名');
+      // 选中“Max Muster”并设为 18px
+      const b = [...ed.querySelectorAll('b')].find(x => /Max Muster/.test(x.textContent));
+      const r = d.createRange(); r.selectNodeContents(b);
+      ed.focus(); v.getSelection().removeAllRanges(); v.getSelection().addRange(r);
+      ed.dispatchEvent(new v.MouseEvent('mouseup'));
+      const fs = d.getElementById('fontSize'); fs.value = '18'; fs.dispatchEvent(new v.Event('change'));
+      assert(ed.querySelector('span[style*="font-size: 18px"]'), `字号未应用：${ed.innerHTML.slice(0, 300)}`);
+      // 光标放在电话那一段，行间距 2.0
+      const phone = [...ed.querySelectorAll('div')].find(x => /Mobile/.test(x.textContent) && !x.querySelector('div'));
+      const r2 = d.createRange(); r2.selectNodeContents(phone); r2.collapse(true);
+      ed.focus(); v.getSelection().removeAllRanges(); v.getSelection().addRange(r2); ed.dispatchEvent(new v.MouseEvent('mouseup'));
+      const lh = d.getElementById('lineHeight'); lh.value = '2'; lh.dispatchEvent(new v.Event('change'));
+      assert(phone.style.lineHeight === '2' || ed.style.lineHeight === '2', '行间距未应用');
+      // 源码模式写入脚本 → 切回时被净化
+      d.getElementById('toggleSource').click();
+      const src = d.getElementById('source');
+      src.value += '<script>alert(1)</script><div onclick="x()">Extra line</div>';
+      src.dispatchEvent(new v.Event('input'));
+      d.getElementById('toggleSource').click();
+      assert(/Extra line/.test(ed.innerHTML) && !/script|onclick/.test(ed.innerHTML), '源码未净化');
+      d.getElementById('name').value = '销售（已编辑）';
+      d.getElementById('save').click();
+      const saved = await waitFor(async () => { const l = await loadSignatures(); return l[0]?.name === '销售（已编辑）' && l[0]; });
+      assert(/font-size: 18px/.test(saved.html) && /Extra line/.test(saved.html) && !/script/.test(saved.html), saved.html.slice(0, 300));
+      sig = saved;
+      return `已保存 ${saved.html.length} 字符`;
+    } finally {
+      const self = await messenger.tabs.getCurrent();
+      await messenger.tabs.remove(tab.id);
+      if (self) await messenger.tabs.update(self.id, { active: true });
+    }
+  });
+  await check('签名：插入到撰写窗口光标处（带签名标记），写入正文时保留', async () => {
+    const before = await readDraft(tabId);
+    const r = await messenger.tabs.sendMessage(tabId, { type: 'tbai:insert', mode: 'cursor', plain: false, html: signatureBlock(sig), text: signatureText(sig.html) });
+    assert(r?.ok, JSON.stringify(r));
+    const after = await readDraft(tabId);
+    assert(/tbai-signature/.test(after.body) && /Max Muster/.test(after.body) && /data:image\/png/.test(after.body), '签名未插入');
+    assert(/line-height:\s*1\.5/.test(after.body), '签名整体行间距未带上');
+    const w = await applyToDraft(tabId, { mode: 'replaceUserPart', body: 'Body text after signature insert.', expectedVersion: after.version });
+    assert(w.ok);
+    const final = await readDraft(tabId);
+    assert(/Body text after signature insert/.test(final.body) && /Max Muster/.test(final.body), '写入正文时签名丢失');
+    return `草稿长度 ${before.body.length} → ${final.body.length}`;
+  });
+}
+
+async function syncTests() {
+  const a = await TermStore.open(`tbai-selftest-syncA-${Date.now()}`);
+  const b = await TermStore.open(`tbai-selftest-syncB-${Date.now()}`);
+  try {
+    await check('词典多设备同步：导出 → 另一设备导入，相同跳过、冲突按选择处理、可回滚', async () => {
+      const mk = (id, zh, en, t) => normalizeEntry({ id, layer: 'user', status: 'approved', lock: { mode: 'exact' }, terms: { zh: [{ text: zh }], en: [{ text: en }] }, updatedAt: t }).entry;
+      await a.applyUserChanges({ add: [mk('u1', '持针器', 'needle holder', '2026-10-01T00:00:00Z'), mk('u2', '吸引管', 'suction cannula', '2026-10-20T00:00:00Z'), mk('a3', '交货期', 'delivery time', '2026-10-21T00:00:00Z')] });
+      await b.applyUserChanges({ add: [mk('u1', '持针器', 'needle holder', '2026-10-01T00:00:00Z'), mk('u2', '吸引管', 'suction tube', '2026-10-01T00:00:00Z')] });
+      const file = JSON.stringify(buildSyncFile(await a.userEntries(), { device: 'A' }));
+      const parsed = parseSyncFile(file);
+      const an = analyzeSync(await b.userEntries(), parsed.entries);
+      assert(an.identical.length === 1 && an.add.length === 1 && an.conflicts.length === 1 && an.conflicts[0].newer === 'incoming', JSON.stringify({ i: an.identical.length, a: an.add.length, c: an.conflicts.length }));
+      const batch = await b.applyUserChanges(resolveSync(an, ['incoming']), { fileName: 'sync', kind: 'sync' });
+      const after = await b.userEntries();
+      assert(after.length === 3 && after.find(e => e.id === 'u2').terms.en[0].text === 'suction cannula', '同步结果不正确');
+      await b.rollbackBatch(batch.id);
+      const back = await b.userEntries();
+      assert(back.length === 2 && back.find(e => e.id === 'u2').terms.en[0].text === 'suction tube', '回滚失败');
+    });
+  } finally {
+    for (const s of [a, b]) { const n = s.db.name; s.close(); indexedDB.deleteDatabase(n); }
+  }
+}

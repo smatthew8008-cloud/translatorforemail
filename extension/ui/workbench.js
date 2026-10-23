@@ -12,6 +12,7 @@ import { readMessage } from '../src/compose/message.js';
 import { ask } from './entry-editor.js';
 import { createTermPanel } from './term-panel.js';
 import { isFreeModel } from '../src/ai/providers/opencode.js';
+import { loadSignatures, signatureBlock, signatureText } from '../src/signatures/signatures.js';
 
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -59,8 +60,9 @@ async function init() {
     $('inFrom').textContent = state.message.author;
     $('inSubject').textContent = state.message.subject;
     $('editorTitle').textContent = '写回复';
-    $('subjRow').classList.add('single');
-    $('subjectOut').value = /^(re|aw|回复)\s*:/i.test(state.message.subject) ? state.message.subject : `Re: ${state.message.subject}`;
+    $('subjectSrc').placeholder = '可选：中文新主题（留空则用 Re: 原主题）';
+    $('subjectOut').value = defaultReplySubject();
+    $('applySubjectOnWrite').checked = false; // 回复：主题按需应用
     $('actionsNew').hidden = true;
     $('actionsReply').hidden = false;
     $('importDraft').hidden = true;
@@ -192,8 +194,20 @@ function currentReq() {
     mode: state.mode === 'reply' ? 'reply' : 'new',
     text: $('src').value, sourceLang: 'zh', targetLang: currentTargetLang(), tone: $('tone').value,
     context: state.mode === 'reply' ? incomingText() : '',
-    subject: state.mode !== 'reply' && $('subjectSrc').value.trim() !== state.lastSubjectSrc && !state.subjectEdited ? $('subjectSrc').value.trim() : ''
+    // 中文主题有变化且译文主题没被手改时才翻译主题（回复时为可选的新主题）。
+    subject: $('subjectSrc').value.trim() !== state.lastSubjectSrc && !state.subjectEdited ? $('subjectSrc').value.trim() : ''
   };
+}
+
+function defaultReplySubject() {
+  const s = state.message?.subject || '';
+  return /^(re|aw|回复)\s*:/i.test(s) ? s : `Re: ${s}`;
+}
+
+function applyTranslatedSubject(t) {
+  if (!t) return;
+  $('subjectOut').value = state.mode === 'reply' ? `Re: ${t.replace(/^(re|aw)\s*:\s*/i, '')}` : t;
+  updateWriteButtons();
 }
 
 function scheduleLive(delay = state.settings.liveDelayMs) {
@@ -204,7 +218,9 @@ function scheduleLive(delay = state.settings.liveDelayMs) {
 
 async function runLive(force, profileId) {
   const req = currentReq();
-  if (!req.text.trim()) { renderTarget(null); return; }
+  // “重新生成”时主题也一起用所选服务重译（译文主题被手改过的除外）。
+  if (force && !state.subjectEdited && $('subjectSrc').value.trim()) req.subject = $('subjectSrc').value.trim();
+  if (!req.text.trim() && !req.subject) { renderTarget(null); return; }
   if (!(await profileReady(state.settings, profileId)).ok) { await checkLiveReady(); return; }
   if (!(await ensureConsent(profileId))) return;
   const seq = ++state.liveSeq;
@@ -220,9 +236,10 @@ async function runLive(force, profileId) {
       timeoutMs: state.settings.timeoutSec * 1000, retries: force ? state.settings.retries : 0
     });
     if (seq !== state.liveSeq) return; // 已有更新的请求
+    if (req.subject) { state.lastSubjectSrc = req.subject; applyTranslatedSubject(r.subject); }
+    if (!req.text.trim()) { setDot('ok', '主题已翻译'); $('tgtStatus').textContent = '主题已翻译'; return; }
     state.run = r;
     state.req = req;
-    if (req.subject) { state.lastSubjectSrc = req.subject; if (r.subject) $('subjectOut').value = r.subject; }
     renderTarget(r);
     renderIssues(r.issues, r.notes);
     renderTerms();
@@ -247,7 +264,7 @@ function renderTarget(r) {
   if (!r) { box.append(h('p', { class: 'muted placeholder' }, '译文会显示在这里，可以直接点击修改。')); state.run = null; updateWriteButtons(); return; }
   for (const s of r.segments) {
     if (s.state === 'blank') { box.append(h('div', { class: 'seg blank' }, ' ')); continue; }
-    const by = s.by && s.by !== $('liveProfile').value ? state.settings.profiles[s.by]?.label || s.by : '';
+    const by = s.by === 'polish' ? '润色' : s.by && s.by !== $('liveProfile').value ? state.settings.profiles[s.by]?.label || s.by : '';
     const el = h('div', { class: `seg ${s.state}`, contenteditable: 'plaintext-only', spellcheck: 'true', dataset: { key: s.key } },
       s.target || '…');
     if (s.state === 'edited') {
@@ -324,9 +341,46 @@ function updateWriteButtons() {
   $('undo').disabled = !state.undoStack.length;
 }
 
+// ---------- 签名 ----------
+async function loadSignatureOptions() {
+  state.signatures = await loadSignatures();
+  const key = `tbai-sig-choice-${state.mode}`;
+  let saved = '';
+  try { saved = localStorage.getItem(key) || ''; } catch { /* 无痕环境 */ }
+  $('sigSelect').replaceChildren(h('option', { value: '' }, '不附加签名'),
+    ...state.signatures.map(s => h('option', { value: s.id, selected: s.id === saved }, s.purpose ? `${s.name}（${s.purpose}）` : s.name)));
+  $('sigInsert').disabled = !state.signatures.length;
+}
+
+function chosenSignature() {
+  return state.signatures?.find(s => s.id === $('sigSelect').value) || null;
+}
+
+function signatureExtras() {
+  const sig = chosenSignature();
+  return sig ? { appendHtml: signatureBlock(sig), appendText: signatureText(sig.html) } : {};
+}
+
+async function insertSignatureAtCursor() {
+  const sig = chosenSignature() || state.signatures?.[0];
+  if (!sig) return toast('还没有签名，请先在“管理签名”中创建', 'error');
+  const tabId = state.mode === 'reply' ? state.replyTabId : composeTabId;
+  if (tabId == null || !(await composeTabExists(tabId))) {
+    return toast(state.mode === 'reply' ? '请先“写入回复草稿”，再插入签名' : '撰写窗口已关闭', 'error');
+  }
+  const d = await messenger.compose.getComposeDetails(tabId);
+  const r = await messenger.tabs.sendMessage(tabId, { type: 'tbai:insert', mode: 'cursor', plain: !!d.isPlainText, html: signatureBlock(sig), text: `\n${signatureText(sig.html)}\n` }).catch(() => null);
+  if (!r?.ok) return toast('插入失败：请先在撰写窗口正文中点一下要插入的位置', 'error');
+  if (state.mode === 'new') state.draftVersion = (await readDraft(tabId)).version;
+  toast(`已在撰写窗口光标处插入签名“${sig.name}”`, 'ok');
+}
+
 async function writeNew(mode) {
   if (!(await composeTabExists(composeTabId))) return toast('撰写窗口已关闭，请复制译文后手动粘贴。', 'error');
-  const opts = { mode, body: textToWrite(), subject: $('subjectOut').value, expectedVersion: state.draftVersion };
+  const opts = {
+    mode, body: textToWrite(), subject: $('subjectOut').value, expectedVersion: state.draftVersion,
+    applySubject: $('applySubjectOnWrite').checked, ...(mode === 'subject' ? {} : signatureExtras())
+  };
   let r = await applyToDraft(composeTabId, opts);
   if (!r.ok && r.reason === 'draft_changed') {
     const c = await ask(dlg, [h('h2', {}, '撰写窗口中的草稿已被修改'), h('p', {}, '为避免覆盖您的改动，尚未写入。“仍然写入”后可撤销。')],
@@ -360,18 +414,17 @@ async function undo() {
 async function writeReply() {
   const body = textToWrite();
   const subject = $('subjectOut').value.trim();
+  const extra = { subject, applySubject: $('applySubjectOnWrite').checked, ...signatureExtras() };
   if (state.replyTabId != null && await composeTabExists(state.replyTabId)) {
-    const r = await applyToDraft(state.replyTabId, { mode: 'replaceUserPart', body, expectedVersion: state.draftVersion, force: true });
+    const r = await applyToDraft(state.replyTabId, { mode: 'replaceUserPart', body, expectedVersion: state.draftVersion, force: true, ...extra });
     if (!r.ok) return toast(`更新回复草稿失败：${r.reason}`, 'error');
-    if (subject) await messenger.compose.setComposeDetails(state.replyTabId, { subject });
     state.draftVersion = (await readDraft(state.replyTabId)).version;
-    toast('已更新回复草稿（引用与签名保留）', 'ok');
+    toast('已更新回复草稿（引用保留）', 'ok');
     return;
   }
-  const r = await createReplyDraft(messageId, body);
+  const r = await createReplyDraft(messageId, body, extra);
   if (!r.ok) return toast(`创建回复草稿失败：${r.reason}`, 'error');
   state.replyTabId = r.tabId;
-  if (subject) await messenger.compose.setComposeDetails(r.tabId, { subject });
   state.draftVersion = (await readDraft(r.tabId)).version;
   $('writeReply').textContent = '更新回复草稿';
   $('replyInfo').textContent = '已创建回复草稿（收件人为原发件人）。继续修改后点“更新回复草稿”。';
@@ -388,20 +441,29 @@ async function polish() {
     const settings = await runtimeSettings(state.settings, profileId, { sessionId: state.sessionId });
     const run = await runTask({ task: 'polish', sourceLang: currentTargetLang(), targetLang: currentTargetLang(), tone: $('tone').value, text: current },
       { index: state.index, ctx: ctx(), settings, allowUnresolved: true, timeoutMs: state.settings.timeoutSec * 1000, retries: state.settings.retries });
-    const lines = run.result.body.replace(/\r\n?/g, '\n').split('\n');
-    const segs = state.run.segments;
+    // 按非空行对齐（模型常会省略空行）
+    const lines = run.result.body.replace(/\r\n?/g, '\n').split('\n').filter(l => l.trim());
+    const segs = state.run.segments.filter(s => s.state !== 'blank');
     const aligned = lines.length === segs.length;
-    const choice = await ask(dlg, [h('h2', {}, '润色结果'),
+    const cur = s => state.overrides.get(s.key) ?? s.target;
+    const choice = await ask(dlg, [h('h2', {}, `润色结果（${state.settings.profiles[profileId].label}）`),
       h('div', { class: 'cols-head' }, h('span', {}, '当前译文'), h('span', {}, '润色后')),
-      h('div', { class: 'grid2' }, h('div', { class: 'r' }, h('div', {}, current), h('div', {}, run.result.body))),
+      aligned
+        ? h('div', { class: 'grid2' }, ...segs.map((s, k) => h('div', { class: 'r' }, h('div', {}, cur(s)), h('div', { style: cur(s) === lines[k] ? '' : 'background:var(--ok-bg)' }, lines[k]))))
+        : h('div', { class: 'grid2' }, h('div', { class: 'r' }, h('div', {}, current), h('div', {}, run.result.body))),
       aligned ? null : h('p', { class: 'issue warn' }, '润色结果的行数与原文不一致，不能逐行采用；可复制后手动粘贴。'),
       ...run.issues.map(i => h('div', { class: `issue ${i.severity}` }, i.detail))],
-    aligned ? [{ value: 'cancel', label: '不采用' }, { value: 'ok', label: '采用（作为手改保留）', primary: true }]
+    aligned ? [{ value: 'cancel', label: '不采用' }, { value: 'ok', label: '采用润色结果', primary: true }]
       : [{ value: 'copy', label: '复制润色结果' }, { value: 'cancel', label: '关闭', primary: true }]);
     if (choice === 'copy') await navigator.clipboard.writeText(run.result.body);
     if (choice === 'ok') {
-      segs.forEach((s, k) => { if (s.state !== 'blank') state.overrides.set(s.key, lines[k]); });
-      scheduleLive(0);
+      // 润色结果作为普通译文（标注“润色”），不锁定：之后可以再次润色、重新生成或继续手改。
+      segs.forEach((s, k) => { state.cache.set(s.key, { text: lines[k], by: 'polish' }); state.overrides.delete(s.key); });
+      await runLive(false, $('liveProfile').value);
+      $('tgt').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      $('tgt').querySelector('.seg')?.focus();
+      toast('已采用润色结果，可继续修改、再次润色或重新生成', 'ok');
+      return;
     }
     $('tgtStatus').textContent = '';
   } catch (e) {
@@ -433,7 +495,12 @@ function bindEvents() {
     if (!s || s.length > 80) return;
     terms.fill(ev.target.closest('.tr') ? { zh: s } : { [incomingLang()]: s });
   });
-  $('subjectSrc').addEventListener('input', () => { state.subjectEdited = false; scheduleLive(); });
+  $('subjectSrc').addEventListener('input', () => {
+    state.subjectEdited = false;
+    // 回复时清空中文主题 → 恢复“Re: 原主题”
+    if (state.mode === 'reply' && !$('subjectSrc').value.trim()) { state.lastSubjectSrc = ''; $('subjectOut').value = defaultReplySubject(); }
+    scheduleLive();
+  });
   $('subjectOut').addEventListener('input', () => { state.subjectEdited = true; updateWriteButtons(); });
   for (const id of ['targetLang', 'tone', 'customer', 'product']) $(id).addEventListener('change', () => { updateTargetLabel(); renderTerms(); scheduleLive(0); });
   $('liveProfile').addEventListener('change', async () => { state.settings.liveProfile = $('liveProfile').value; await saveSettings(state.settings); if (await checkLiveReady()) scheduleLive(0); });
@@ -447,6 +514,7 @@ function bindEvents() {
   $('startReply').addEventListener('click', startReply);
   $('toggleSide').addEventListener('click', () => $('layout').classList.toggle('noside'));
   $('openOptions').addEventListener('click', () => messenger.runtime.openOptionsPage());
+  $('openSigs').addEventListener('click', () => messenger.tabs.create({ url: messenger.runtime.getURL('ui/signatures.html') }));
   $('importDraft').addEventListener('click', async () => {
     const d = await readDraft(composeTabId);
     src.value = userPartText(d);
@@ -465,8 +533,13 @@ function bindEvents() {
   $('polish').addEventListener('click', polish);
   $('copy').addEventListener('click', () => navigator.clipboard.writeText(textToWrite()).then(() => toast('已复制', 'ok')));
   $('showPrompt').addEventListener('click', showPrompt);
+  $('sigSelect').addEventListener('change', () => { try { localStorage.setItem(`tbai-sig-choice-${state.mode}`, $('sigSelect').value); } catch { /* 无痕环境 */ } });
+  $('sigInsert').addEventListener('click', insertSignatureAtCursor);
+  $('sigManage').addEventListener('click', () => messenger.tabs.create({ url: messenger.runtime.getURL('ui/signatures.html') }));
+  loadSignatureOptions();
   messenger.storage.onChanged.addListener(async (changes, area) => {
     if (area === 'local' && changes.settings) { state.settings = await loadSettings(); fillProfileSelects(); checkLiveReady(); }
+    if (area === 'local' && changes.signatures) loadSignatureOptions();
   });
   window.addEventListener('focus', async () => { await refreshIndex(); checkLiveReady(); });
 }

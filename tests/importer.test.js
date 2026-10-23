@@ -76,3 +76,39 @@ test('示例 CSV 可无问题导入，客户作用域与变体正确', () => {
   assert.equal(entries[3].layer, 'scoped');
   assert.deepEqual(entries[3].scope.customers, ['示例客户GmbH']);
 });
+
+test('多设备同步：相同跳过、新增、同一词条两边修改、同一中文分别建立 → 冲突并标出较新一方', async () => {
+  const { buildSyncFile, parseSyncFile, analyzeSync, resolveSync } = await import('../extension/src/terminology/importer.js');
+  const mk = (id, zh, en, updatedAt, extra = {}) => userEntry({ id, terms: { zh: [{ text: zh }], en: [{ text: en }] }, lock: { mode: 'exact' }, updatedAt, ...extra });
+  const local = [
+    mk('u1', '持针器', 'needle holder', '2026-10-01T00:00:00Z'),
+    mk('u2', '吸引管', 'suction tube', '2026-10-01T00:00:00Z'),
+    mk('u3', '样品', 'sample', '2026-10-05T00:00:00Z'),
+    mk('u4', '报价', 'quotation', '2026-10-01T00:00:00Z')
+  ];
+  const other = [
+    mk('u1', '持针器', 'needle holder', '2026-10-01T00:00:00Z'),                 // 完全相同
+    mk('u2', '吸引管', 'suction cannula', '2026-10-20T00:00:00Z'),               // 同 ID 被另一台设备修改（较新）
+    mk('x9', '样品', 'evaluation sample', '2026-10-02T00:00:00Z'),               // 另一台设备单独建立的同一中文（较旧）
+    mk('x8', '报价', 'quotation', '2026-10-09T00:00:00Z'),                       // 另一台设备单独建立、内容相同 → 视为相同
+    mk('x7', '交货期', 'delivery time', '2026-10-21T00:00:00Z')                  // 新词条
+  ];
+  const file = JSON.stringify(buildSyncFile(other, { device: '办公室' }));
+  const parsed = parseSyncFile(file);
+  assert.equal(parsed.device, '办公室');
+  assert.equal(parsed.entries[1].updatedAt, '2026-10-20T00:00:00Z', '应保留原修改时间');
+  const a = analyzeSync(local, parsed.entries);
+  assert.deepEqual(a.identical.map(e => e.id), ['u1', 'x8']);
+  assert.deepEqual(a.add.map(e => e.id), ['x7']);
+  assert.deepEqual(a.conflicts.map(c => [c.type, c.local.id, c.incoming.id, c.newer]), [['modified', 'u2', 'u2', 'incoming'], ['same_term', 'u3', 'x9', 'local']]);
+  const r = resolveSync(a, ['incoming', 'both']);
+  assert.equal(r.update.length, 1);
+  assert.equal(r.update[0].after.id, 'u2');
+  assert.equal(r.update[0].after.terms.en[0].text, 'suction cannula');
+  assert.equal(r.add.length, 2);
+  assert.ok(r.add.some(e => e.terms.en[0].text === 'evaluation sample' && e.id !== 'x9' && e.id !== 'u3'));
+  const keep = resolveSync(a, ['local', 'local']);
+  assert.deepEqual([keep.add.length, keep.update.length], [1, 0]);
+  assert.throws(() => parseSyncFile('{"format":"other"}'), /不是词典同步文件/);
+  assert.equal(parseSyncFile(JSON.stringify({ format: 'tb-ai-backup/1', userEntries: other })).entries.length, 5, '备份文件也可作为同步来源');
+});

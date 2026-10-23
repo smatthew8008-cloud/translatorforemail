@@ -19,6 +19,7 @@
   <span id="liveDot" class="dot" title=""></span>
   <span class="group"><button id="regen" title="用更强的服务重新翻译全部（手改过的行保留）">重新生成</button><select id="regenProfile"></select></span>
   <button id="toggleSide" title="显示/隐藏词典侧栏">词典 ▸</button>
+  <button id="openSigs" title="管理签名（插入签名：在撰写窗口正文中右键）">签名</button>
   <button id="openOptions">设置</button>
 </header>
 
@@ -74,7 +75,14 @@
         <button id="writeReply" class="primary">写入回复草稿</button>
         <span class="muted" id="replyInfo"></span>
       </div>
+      <div class="row actions" id="sigRow">
+        <label>签名 <select id="sigSelect"><option value="">不附加签名</option></select></label>
+        <span class="muted">写入时附在译文后（更新回复草稿时会替换上次附加的签名）</span>
+        <button id="sigInsert" title="把所选签名插入到撰写窗口当前光标位置">插入签名到光标处</button>
+        <button id="sigManage">管理签名…</button>
+      </div>
       <div class="row actions">
+        <label class="row inline"><input type="checkbox" id="applySubjectOnWrite" checked> 写入时同时应用主题</label>
         <label class="row inline"><input type="checkbox" id="bilingual"> 附中文原文（双语）</label>
         <button id="polish">润色整篇</button>
         <button id="copy">复制译文</button>

@@ -200,6 +200,7 @@ try {
   console.error(log.join('').split('\n').filter(l => /tbai|selftest|moz-extension|Error/i.test(l)).slice(-30).join('\n'));
   writeFileSync(join(OUT, 'thunderbird.log'), log.join(''));
 } finally {
+  writeFileSync(join(OUT, 'thunderbird.log'), log.join(''));
   server.close();
   // 只结束本次启动的测试实例（含子进程），不影响用户自己的 Thunderbird。
   if (!keepOpen) clearTimeout(watchdog);

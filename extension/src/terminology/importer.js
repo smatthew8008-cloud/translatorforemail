@@ -186,3 +186,103 @@ export function makeBatch({ sourceId, fileName, sha256, version, counts, problem
     previousBatchId: previousBatchId || null, status: 'active'
   };
 }
+
+// ---------- 多设备同步（我的词典） ----------
+
+export const SYNC_FORMAT = 'tb-ai-sync/1';
+
+export function buildSyncFile(userEntries, { device = '' } = {}) {
+  return {
+    format: SYNC_FORMAT,
+    exportedAt: new Date().toISOString(),
+    device,
+    count: userEntries.length,
+    entries: userEntries
+  };
+}
+
+export function parseSyncFile(text) {
+  let data;
+  try { data = JSON.parse(text); } catch (e) { throw new Error(`JSON 格式错误：${e.message}`); }
+  // 兼容：同步文件、我的词典 JSON 导出（tb-ai-user-dict/1）、备份文件（tb-ai-backup/1）
+  const list = data?.format === SYNC_FORMAT || data?.format === 'tb-ai-user-dict/1' ? data.entries
+    : data?.format === 'tb-ai-backup/1' ? data.userEntries : null;
+  if (!Array.isArray(list)) throw new Error('不是词典同步文件（需要本插件导出的同步文件、我的词典 JSON 或备份文件）');
+  const problems = [];
+  const entries = [];
+  list.forEach((raw, i) => {
+    const layer = raw.layer === 'scoped' ? 'scoped' : 'user';
+    const { entry, problems: p } = normalizeEntry({ ...raw, layer, sourceId: 'user' });
+    // 保留原修改时间，用于判断哪一边较新
+    if (raw.updatedAt) entry.updatedAt = raw.updatedAt;
+    if (raw.createdAt) entry.createdAt = raw.createdAt;
+    p.forEach(x => problems.push(`第 ${i + 1} 条：${x}`));
+    if (!p.includes('词条没有任何语言的名称')) entries.push(entry);
+  });
+  return { entries, problems, exportedAt: data.exportedAt || '', device: data.device || '' };
+}
+
+// 比较时忽略时间戳与内部来源字段
+const syncKey = e => JSON.stringify([e.terms, e.lock, e.forbidden, e.scope, e.domains, e.kind, e.status, e.notes, e.definition]);
+
+/**
+ * 分析同步导入：
+ *  - identical：内容完全相同（按 ID 或按中文+作用域匹配），自动跳过；
+ *  - add：本机没有的新词条；
+ *  - conflicts：需要用户选择。type = 'modified'（同一词条在两台设备上改得不同）
+ *    或 'same_term'（同一中文与作用域，在两台设备上分别建立且译法/设置不同）。
+ *    newer = 'local' | 'incoming' | 'same'（按 updatedAt）。
+ */
+export function analyzeSync(local, incoming) {
+  const byId = new Map(local.map(e => [e.id, e]));
+  const byTerm = new Map();
+  for (const e of local) {
+    const [zh] = sig(e);
+    if (!zh) continue;
+    const k = zh + scopeKey(e);
+    if (!byTerm.has(k)) byTerm.set(k, []);
+    byTerm.get(k).push(e);
+  }
+  const add = [], identical = [], conflicts = [];
+  const newer = (a, b) => (a.updatedAt || '') > (b.updatedAt || '') ? 'local' : (a.updatedAt || '') < (b.updatedAt || '') ? 'incoming' : 'same';
+  const seenIncoming = new Set();
+  for (const inc of incoming) {
+    if (seenIncoming.has(inc.id)) continue;
+    seenIncoming.add(inc.id);
+    const same = byId.get(inc.id);
+    if (same) {
+      if (syncKey(same) === syncKey(inc)) identical.push(inc);
+      else conflicts.push({ type: 'modified', local: same, incoming: inc, newer: newer(same, inc) });
+      continue;
+    }
+    const [zh] = sig(inc);
+    const candidates = zh ? (byTerm.get(zh + scopeKey(inc)) || []) : [];
+    const match = candidates.find(l => syncKey(l) === syncKey(inc));
+    if (match) { identical.push(inc); continue; }
+    if (candidates.length) {
+      conflicts.push({ type: 'same_term', local: candidates[0], others: candidates.slice(1), incoming: inc, newer: newer(candidates[0], inc) });
+      continue;
+    }
+    add.push(inc);
+  }
+  return { add, identical, conflicts };
+}
+
+/**
+ * 按用户选择生成写入内容。choices[i] = 'local' | 'incoming' | 'both'
+ * 返回 {add, update}，交给 TermStore.applyUserChanges 在单个事务中写入（可回滚）。
+ */
+export function resolveSync(analysis, choices) {
+  const add = [...analysis.add];
+  const update = [];
+  analysis.conflicts.forEach((c, i) => {
+    const choice = choices[i] || 'local';
+    if (choice === 'incoming') {
+      update.push({ before: c.local, after: { ...c.incoming, id: c.local.id, createdAt: c.local.createdAt, updatedAt: new Date().toISOString() } });
+    } else if (choice === 'both') {
+      // 两者都保留：导入的作为新词条（换新 ID）。之后写邮件时该中文会出现“需选择”。
+      add.push({ ...c.incoming, id: newId('u'), updatedAt: new Date().toISOString() });
+    }
+  });
+  return { add, update };
+}

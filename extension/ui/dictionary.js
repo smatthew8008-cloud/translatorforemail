@@ -2,7 +2,8 @@ import { openStore, sourceRegistry, sourcesById, download, pickFile, h, toast, t
 import { preferred, STATUS_LABELS, DOMAINS } from '../src/terminology/model.js';
 import { describeCandidate } from '../src/terminology/engine.js';
 import {
-  userEntriesFromCsv, userEntriesFromJson, previewUserImport, entriesToCsv, parsePackage, diffSource
+  userEntriesFromCsv, userEntriesFromJson, previewUserImport, entriesToCsv, parsePackage, diffSource,
+  buildSyncFile, parseSyncFile, analyzeSync, resolveSync
 } from '../src/terminology/importer.js';
 import { sha256Hex } from '../src/lib/html.js';
 import { editEntry, ask } from './entry-editor.js';
@@ -26,6 +27,7 @@ async function init() {
   $('backup').addEventListener('click', backup);
   $('restore').addEventListener('click', restore);
   $('browseQuery').addEventListener('input', browse);
+  initSync();
   const tab = new URLSearchParams(location.search).get('tab');
   showTab(tab || 'user');
   await renderAll();
@@ -266,3 +268,96 @@ function browse() {
   }, 250);
 }
 
+
+// ---------- 多设备同步 ----------
+async function initSync() {
+  $('deviceName').value = (await store.getMeta('deviceName')) || '';
+  $('deviceName').addEventListener('change', () => store.setMeta('deviceName', $('deviceName').value.trim()));
+  $('syncExport').addEventListener('click', async () => {
+    const entries = await store.userEntries();
+    const device = $('deviceName').value.trim();
+    const file = buildSyncFile(entries, { device });
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+    download(`tb-ai-dictionary-sync-${device ? `${device}-` : ''}${stamp}.json`, JSON.stringify(file, null, 1));
+    await store.setMeta('lastSyncExport', file.exportedAt);
+    toast(`已导出 ${entries.length} 条（我的词典与客户/产品词典）`, 'ok');
+  });
+  $('syncImport').addEventListener('click', syncImport);
+}
+
+const fmtTime = t => (t ? new Date(t).toLocaleString() : '未知');
+const brief = e => [['中', 'zh'], ['英', 'en'], ['德', 'de']].map(([l, k]) => `${l}：${e.terms[k].map(t => t.text).join(' | ') || '（缺）'}`).join('\n');
+const detail = e => [
+  brief(e),
+  `锁定：${e.lock.mode}${e.lock.variants.en.length || e.lock.variants.de.length ? `（变体 ${[...e.lock.variants.en, ...e.lock.variants.de].join(', ')}）` : ''}`,
+  e.scope.customers.length || e.scope.products.length ? `作用域：${[...e.scope.customers.map(c => `客户 ${c}`), ...e.scope.products.map(p => `产品 ${p}`)].join('，')}` : '作用域：全局',
+  e.notes ? `备注：${e.notes}` : ''
+].filter(Boolean).join('\n');
+
+async function syncImport() {
+  const file = await pickFile('.json');
+  if (!file) return;
+  let parsed;
+  try { parsed = parseSyncFile(await file.text()); } catch (e) { return toast(e.message, 'error'); }
+  const a = analyzeSync(await store.userEntries(), parsed.entries);
+  const choices = a.conflicts.map(c => (c.newer === 'incoming' ? 'incoming' : 'local'));
+  const box = $('syncPreview');
+
+  const setAll = mode => {
+    a.conflicts.forEach((c, i) => {
+      choices[i] = mode === 'newer' ? (c.newer === 'incoming' ? 'incoming' : 'local') : mode;
+    });
+    render();
+  };
+
+  function conflictRow(c, i) {
+    const radio = (value, label) => h('label', { class: 'row inline' },
+      h('input', { type: 'radio', name: `c${i}`, value, checked: choices[i] === value, onchange: () => { choices[i] = value; } }), label);
+    const tag = side => (c.newer === side ? h('span', { class: 'chip ok' }, '较新') : null);
+    return h('tr', {},
+      h('td', {}, h('b', {}, preferred(c.incoming, 'zh') || preferred(c.incoming, 'en')),
+        h('div', { class: 'muted' }, c.type === 'modified' ? '同一词条在两台设备上修改不同' : '同一中文在两台设备上分别建立，译法或设置不同'),
+        c.others?.length ? h('div', { class: 'muted' }, `本机另有 ${c.others.length} 条同名词条`) : null),
+      h('td', {}, h('div', {}, tag('local'), h('span', { class: 'muted' }, ` 修改于 ${fmtTime(c.local.updatedAt)}`)), h('pre', { class: 'code' }, detail(c.local))),
+      h('td', {}, h('div', {}, tag('incoming'), h('span', { class: 'muted' }, ` 修改于 ${fmtTime(c.incoming.updatedAt)}`)), h('pre', { class: 'code' }, detail(c.incoming))),
+      h('td', {}, radio('local', '保留本机'), h('br'), radio('incoming', '使用导入'), h('br'), radio('both', '两者都保留')));
+  }
+
+  function render() {
+    box.replaceChildren(
+      h('h3', {}, `预览：${file.name}`),
+      h('p', { class: 'muted' }, `来自 ${parsed.device || '未命名设备'}，导出于 ${fmtTime(parsed.exportedAt)}。`),
+      h('div', {}, ...[`文件中 ${parsed.entries.length} 条`, `相同已跳过 ${a.identical.length}`, `新增 ${a.add.length}`, `冲突 ${a.conflicts.length}（需选择）`]
+        .map(x => h('span', { class: 'stat' }, x))),
+      parsed.problems.length ? h('details', {}, h('summary', {}, `问题 ${parsed.problems.length}`), h('ul', {}, ...parsed.problems.slice(0, 200).map(x => h('li', {}, x)))) : null,
+      a.add.length ? h('details', {}, h('summary', {}, `新增词条 ${a.add.length}`),
+        h('ul', {}, ...a.add.slice(0, 300).map(e => h('li', {}, brief(e).replace(/\n/g, '　'))))) : null,
+      a.conflicts.length ? h('div', {},
+        h('div', { class: 'row', style: 'margin:8px 0' },
+          h('b', {}, '冲突处理：'),
+          h('button', { onclick: () => setAll('newer') }, '全部选较新的'),
+          h('button', { onclick: () => setAll('local') }, '全部保留本机'),
+          h('button', { onclick: () => setAll('incoming') }, '全部使用导入'),
+          h('button', { onclick: () => setAll('both') }, '全部两者都保留')),
+        h('p', { class: 'muted' }, '“两者都保留”会让同一中文有两个译法，之后写邮件时会显示“需选择”。'),
+        h('table', { id: 'syncConflicts' },
+          h('thead', {}, h('tr', {}, ...['词条', '本机版本', '导入版本', '选择'].map(t => h('th', {}, t)))),
+          h('tbody', {}, ...a.conflicts.map(conflictRow)))) : h('p', { class: 'chip ok' }, '没有冲突'),
+      h('div', { class: 'row', style: 'margin-top:10px' },
+        h('button', { class: 'primary', id: 'syncCommit', disabled: !a.add.length && !a.conflicts.length, onclick: commit }, '确认导入'),
+        h('button', { onclick: () => box.replaceChildren() }, '放弃')));
+  }
+
+  async function commit() {
+    const { add, update } = resolveSync(a, choices);
+    if (!add.length && !update.length) { toast('没有需要写入的内容（冲突全部保留本机）', 'ok'); box.replaceChildren(); return; }
+    try {
+      const batch = await store.applyUserChanges({ add, update }, { fileName: file.name, kind: 'sync', problems: parsed.problems });
+      toast(`同步完成：新增 ${add.length}，更新 ${update.length}。可在“来源与授权 → 导入批次”中回滚（批次 ${batch.id}）。`, 'ok');
+      box.replaceChildren();
+      await renderAll();
+    } catch (e) { toast(`导入失败，词库未改变：${e.message}`, 'error'); }
+  }
+
+  render();
+}

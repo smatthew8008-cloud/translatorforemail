@@ -37,7 +37,8 @@ export async function getSelection(tabId) {
 
 // mode: 'top' | 'cursor' | 'replaceSelection' | 'replaceUserPart' | 'subject'
 // 返回 {ok, reason, undo}：undo 为写入前快照，可通过 undoApply 恢复。
-export async function applyToDraft(tabId, { mode, subject, body, expectedVersion, expectedSelection, force = false }) {
+// appendHtml/appendText：附在译文后面的内容（签名）；applySubject：同时应用主题（与正文属于同一次可撤销写入）。
+export async function applyToDraft(tabId, { mode, subject, body, expectedVersion, expectedSelection, force = false, appendHtml = '', appendText = '', applySubject = false }) {
   const before = await readDraft(tabId);
   if (expectedVersion && before.version !== expectedVersion && !force) {
     return { ok: false, reason: 'draft_changed', before };
@@ -48,18 +49,23 @@ export async function applyToDraft(tabId, { mode, subject, body, expectedVersion
   } else if (mode === 'replaceUserPart') {
     if (before.isPlainText) {
       const { rest } = splitDraftPlain(before.plainTextBody);
-      await messenger.compose.setComposeDetails(tabId, { plainTextBody: `${body}\n\n${rest}`.trimEnd() + '\n' });
+      const sig = appendText && !rest.includes(appendText.trim()) ? `\n\n${appendText.trim()}` : '';
+      await messenger.compose.setComposeDetails(tabId, { plainTextBody: `${body}${sig}\n\n${rest}`.trimEnd() + '\n' });
     } else {
-      await messenger.compose.setComposeDetails(tabId, { body: replaceUserPart(before.body, textToHtml(body)) });
+      // 附加签名时先移除本插件上次插入的签名，“更新”不会重复。
+      const drop = appendHtml ? '.tbai-signature' : null;
+      await messenger.compose.setComposeDetails(tabId, { body: replaceUserPart(before.body, textToHtml(body) + appendHtml, { dropSelector: drop }) });
     }
   } else {
     const r = await scriptCall(tabId, {
-      type: 'tbai:insert', mode, text: body, html: textToHtml(body) + (mode === 'top' ? '<p><br></p>' : ''),
+      type: 'tbai:insert', mode, text: appendText ? `${body}\n\n${appendText.trim()}` : body,
+      html: textToHtml(body) + appendHtml + (mode === 'top' ? '<p><br></p>' : ''),
       plain: before.isPlainText, expectedSelection
     });
     if (!r) return { ok: false, reason: 'script_unavailable', before };
     if (!r.ok) return { ok: false, reason: r.reason, before };
   }
+  if (applySubject && subject && mode !== 'subject') await messenger.compose.setComposeDetails(tabId, { subject });
   const after = await readDraft(tabId);
   return { ok: true, undo, afterVersion: after.version };
 }
@@ -82,11 +88,11 @@ export async function composeTabExists(tabId) {
 }
 
 // 回复草稿：使用 Thunderbird 默认“回复发件人”，不修改收件人；生成内容插入正文开头（引用之上）。
-export async function createReplyDraft(messageId, text) {
+export async function createReplyDraft(messageId, text, extra = {}) {
   const tab = await messenger.compose.beginReply(messageId, 'replyToSender');
   const ready = await scriptCall(tab.id, { type: 'tbai:ping' }, 20);
   if (!ready) return { ok: false, reason: 'script_unavailable', tabId: tab.id };
   const draft = await readDraft(tab.id);
-  const r = await applyToDraft(tab.id, { mode: 'top', body: text, expectedVersion: draft.version });
+  const r = await applyToDraft(tab.id, { mode: 'top', body: text, expectedVersion: draft.version, ...extra });
   return { ...r, tabId: tab.id };
 }

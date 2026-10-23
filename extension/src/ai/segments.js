@@ -77,7 +77,8 @@ export async function translateSegments(req, opts) {
 
   let prompt = null, model = null, notes = [], subjectOut = '';
   const issues = [];
-  if (todo.length || (req.subject && force)) {
+  // 只改了主题（正文无改动）时也要翻译主题。
+  if (todo.length || req.subject) {
     const provider = PROVIDERS[settings.provider];
     if (!provider) throw new AiError('bad_request', `未知服务类型 ${settings.provider}`);
     const shareable = c => !opts.canShare || opts.canShare(index.entries.get(c.entryId));
@@ -88,11 +89,15 @@ export async function translateSegments(req, opts) {
       return { id: `s${k + 1}`, text: p.text, row: r };
     });
     const termSet = new Set(items.flatMap(it => it.row.cs.map(c => c.entryId)));
+    // 主题里的术语也作为约束（不做占位符替换，主题只校验显示）
+    const subjectConstraints = req.subject
+      ? analyze({ task: 'translate', text: req.subject, sourceLang: req.sourceLang, targetLang: req.targetLang }, index, ctx).constraints.filter(c => !termSet.has(c.entryId))
+      : [];
     prompt = buildSegmentPrompt({
       mode: req.mode, sourceLang: req.sourceLang, targetLang: req.targetLang, tone: req.tone,
       document: protectedDoc, segments: items.map(({ id, text }) => ({ id, text })),
       subject: req.subject, context: req.context ? String(req.context).slice(0, 6000) : '',
-      constraints: analysis.constraints.filter(c => termSet.has(c.entryId) && shareable(c))
+      constraints: [...analysis.constraints.filter(c => termSet.has(c.entryId)), ...subjectConstraints.map(c => ({ ...c, protect: false }))].filter(shareable)
     });
     const response = await callWithPolicy(provider, prompt, settings, opts);
     model = response.model;

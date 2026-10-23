@@ -38,6 +38,7 @@ async function init() {
   $('addCustom').addEventListener('click', addCustom);
   $('resetConsent').addEventListener('click', async () => { s.cloudConsent = {}; await saveSettings(s); toast('已重置', 'ok'); });
   $('openDict').addEventListener('click', () => messenger.tabs.create({ url: messenger.runtime.getURL('ui/dictionary.html') }));
+  $('openSigs').addEventListener('click', () => messenger.tabs.create({ url: messenger.runtime.getURL('ui/signatures.html') }));
 }
 
 function renderSelects() {

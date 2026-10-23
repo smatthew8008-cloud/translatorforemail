@@ -187,3 +187,15 @@ test('默认实时翻译改为 OpenCode Go：只迁移仍是旧默认值的设�
   assert.equal(migrateSettings({ ...migrated, liveProfile: 'deepseek' }).settings.liveProfile, 'deepseek');
   assert.equal(migrateSettings(undefined).settings.liveProfile, 'opencodego', '新安装默认 OpenCode Go');
 });
+
+test('只改主题（正文无改动）也会翻译主题', async () => {
+  const idx = makeIndex();
+  const cache = new Map();
+  const base = { mode: 'new', text: '样品', sourceLang: 'zh', targetLang: 'en', tone: 'formal' };
+  await translateSegments(base, { index: idx, settings: mock, cache });
+  const r = await translateSegments({ ...base, subject: '代理商协议' }, { index: idx, settings: mock, cache });
+  assert.equal(r.translatedCount, 0);
+  assert.equal(r.subject, '[MOCK] 代理商协议');
+  const onlySubject = await translateSegments({ ...base, text: '', subject: '报价' }, { index: idx, settings: mock, cache: new Map() });
+  assert.match(onlySubject.subject, /quotation/);
+});

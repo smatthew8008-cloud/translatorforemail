@@ -44,6 +44,7 @@ th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background
 .toast { padding: 8px 12px; border-radius: 6px; background: var(--panel); border: 1px solid var(--border); box-shadow: 0 2px 8px #0003; }
 .toast.error { border-color: var(--err); color: var(--err); }
 .toast.ok { border-color: var(--ok); color: var(--ok); }
-dialog { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); max-width: 760px; }
+dialog { border: 1px solid var(--border); border-radius: 8px; background: var(--panel); color: var(--text); max-width: min(960px, 94vw); max-height: 90vh; }
+#dlgBody { max-height: calc(90vh - 110px); overflow: auto; }
 dialog::backdrop { background: #0006; }
 pre.code { white-space: pre-wrap; word-break: break-word; background: var(--bg); padding: 8px; border-radius: 6px; max-height: 50vh; overflow: auto; font-size: 12px; }

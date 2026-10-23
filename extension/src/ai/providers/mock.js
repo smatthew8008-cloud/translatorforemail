@@ -43,6 +43,12 @@ export const mockProvider = {
         model: 'mock'
       };
     }
+    if (/^Polish the/.test(task)) {
+      // 润色：逐行加标记，保持行数，便于测试“逐行采用”
+      const src = /<user_text>\n([\s\S]*?)\n<\/user_text>/.exec(user)?.[1] ?? '';
+      const body = src.split('\n').map(l => (l.trim() ? `[POLISHED] ${l.replace(/^\[MOCK-[A-Z]+\] /, '')}` : l)).join('\n');
+      return { text: JSON.stringify({ subject: '', body, used_terms: [], ambiguities: [], open_items: [] }), model: 'mock' };
+    }
     let text = (/<user_text>\n([\s\S]*?)\n<\/user_text>/.exec(user)?.[1]) ??
       (/<incoming_email>\n([\s\S]*?)\n<\/incoming_email>/.exec(user)?.[1]) ?? '';
     // 用固定译法替换源术语，模拟“遵守术语约束”的模型；其余文字原样保留。

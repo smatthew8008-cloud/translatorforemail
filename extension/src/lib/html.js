@@ -33,9 +33,17 @@ export function splitDraftHtml(html) {
   return { doc, userNodes, userText, hasImages: !!body.querySelector('img') };
 }
 
-export function replaceUserPart(html, newHtml) {
-  const { doc, userNodes } = splitDraftHtml(html);
+// dropSelector：写入前先移除的旧节点（如本插件上次插入的签名），避免“更新”时重复。
+export function replaceUserPart(html, newHtml, { dropSelector } = {}) {
+  const { doc } = splitDraftHtml(html);
   const body = doc.body;
+  if (dropSelector) body.querySelectorAll(dropSelector).forEach(n => n.remove());
+  const stopSel = '.moz-signature, .moz-cite-prefix, blockquote[type="cite"], .moz-forward-container';
+  const userNodes = [];
+  for (const node of [...body.childNodes]) {
+    if (node.nodeType === 1 && (node.matches(stopSel) || node.querySelector(stopSel))) break;
+    userNodes.push(node);
+  }
   const anchor = userNodes.length ? userNodes[userNodes.length - 1].nextSibling : body.firstChild;
   for (const n of userNodes) n.remove();
   const tpl = doc.createElement('template');
