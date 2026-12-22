@@ -4,14 +4,16 @@
 
 ## 1. 安装
 
+[下载安装包 v0.4.0](https://github.com/smatthew8008-cloud/translatorforemail/releases/download/v0.4.0/tb-ai-bilingual-assistant-0.4.0.xpi) · [校验文件](https://github.com/smatthew8008-cloud/translatorforemail/releases/download/v0.4.0/tb-ai-bilingual-assistant-0.4.0.xpi.sha256) · [最新版本](https://github.com/smatthew8008-cloud/translatorforemail/releases/latest)
+
 1. 打开 Thunderbird → 右上角菜单 ☰ → **附加组件和主题**（或 `Ctrl+Shift+A`）。
 2. 点击齿轮图标 ⚙ → **从文件安装附加组件…**。
-3. 选择 `N:\claude\TRANSFOREMAIL\dist\tb-ai-bilingual-assistant-0.3.1.xpi`，确认权限后安装。
-4. 安装完成后会自动打开“设置”页。
+3. 选择 `tb-ai-bilingual-assistant-0.4.0.xpi`，确认权限后安装。
+4. 首次安装完成后会自动打开“设置”页。
 
 说明：
 - XPI 没有经过 Mozilla 签名。Thunderbird 默认允许安装未签名的扩展；如果企业策略禁止，需要 IT 放行。
-- 校验文件：`dist\tb-ai-bilingual-assistant-0.3.1.xpi.sha256`。可在 PowerShell 中运行 `Get-FileHash <xpi> -Algorithm SHA256` 核对。
+- 校验文件：`tb-ai-bilingual-assistant-0.4.0.xpi.sha256`。可在 PowerShell 中运行 `Get-FileHash <xpi> -Algorithm SHA256` 核对。
 
 扩展申请的权限及用途：
 
@@ -21,7 +23,7 @@
 | messagesRead | 只读取您点击“AI 翻译/回复”按钮时正在显示的那一封邮件 |
 | storage / unlimitedStorage | 设置与本地词库（IndexedDB） |
 | scripting | 在撰写编辑器中插入文字（支持 Ctrl+Z） |
-| 可选：所配置 AI 服务的域名 | 只在设置页点击“保存并授权”时按单个域名申请 |
+| 可选：所配置 AI 服务的域名 | 获取模型列表、保存服务或在工作台授权时按单个域名申请 |
 
 扩展**不申请**发送邮件（compose.send）、读取全部账户、所有网站或本地程序（nativeMessaging）的权限。
 
@@ -35,11 +37,11 @@
 | OpenAI | 重新生成/润色的默认服务 | 地址 `https://api.openai.com/v1`、模型名、API 密钥 |
 | Claude | 重新生成/润色 | 地址 `https://api.anthropic.com`、模型名（默认 `claude-opus-5-5`）、API 密钥 |
 | OpenCode Go | **实时翻译的默认服务**；包月订阅，一把密钥用多家模型 | 只需 API 密钥（在 opencode.ai/console 订阅 Go 后获取）；点“获取模型列表”选模型。DeepSeek/GLM/Kimi/MiMo/LongCat、Qwen3.8、MiniMax M3、Claude Haiku 5.5 等可用；GPT/Grok/Muse/Gemini 在 Go 上走其他接口，本版不支持。**注意：OpenCode 说明 Go 为编程助手设计、流量受滥用监控，用于邮件翻译有账号受限风险** |
-| 自定义服务（可添加多个） | 其他任何兼容的模型服务 | 点设置页底部“＋ 添加自定义服务”：填名称、接口类型（OpenAI 兼容 / Anthropic 兼容）、地址、模型名、密钥；OpenAI 兼容服务可点“获取模型列表”，并可指定输出长度参数名与是否开启 JSON 模式；不需要时可删除 |
+| 自定义服务（可添加多个） | 其他任何兼容的模型服务 | 点设置页“添加翻译模型”区域的“＋ 添加自定义服务”：填名称、接口类型（OpenAI 兼容 / Anthropic 兼容）、地址、模型名、密钥；OpenAI 兼容服务可点“获取模型列表”，并可指定输出长度参数名与是否开启 JSON 模式；不需要时可删除 |
 | 本地模型 | Ollama、LM Studio 等 OpenAI 兼容服务 | 地址（如 `http://localhost:11434/v1`）、模型名 |
 | 模拟服务 | 无密钥时测试流程；**不产生真实译文** | 无 |
 
-每个服务的配置步骤：填写 → **保存并授权访问该地址**（Thunderbird 会弹出权限确认）→ **连接测试**（只发送一句不含个人信息的测试文字）。卡片标题旁会显示“✔ 可用”或缺什么。
+每个服务的配置步骤：填写 → **保存并授权访问该地址**（Thunderbird 会弹出权限确认）→ **测试已保存配置**（只发送一句不含个人信息的测试文字）。卡片标题旁会显示“✔ 可用”或缺什么。
 
 设置页顶部的“默认使用”可以指定：
 - **实时翻译**：写邮件时自动调用的服务，默认 OpenCode Go（可改为 DeepSeek 等任何已配置的服务）；
@@ -49,7 +51,7 @@
 工作台右上角也可以随时切换这两个服务，切换会保存为新的默认值。从 0.1.x 升级时，原来的 OpenAI 配置和密钥会自动迁移到“OpenAI”这一项。
 
 - 密钥默认只保存到本次 Thunderbird 关闭为止。勾选“重启后仍保留”会把密钥存入扩展本地存储，**未加密**。
-- Anthropic 服务默认开启 `fallbacks: "default"`：当安全分类器拒绝请求时，由服务端自动改用备用模型。不需要时可在设置中关闭。
+- 内置 Claude 卡片默认开启 `fallbacks: "default"`：当安全分类器拒绝请求时，由服务端自动改用备用模型。不需要时可在设置中关闭。
 - 首次向某个云端服务发送内容前，助手会列出将要发送的内容，请您确认。
 
 ## 3. 使用入口
