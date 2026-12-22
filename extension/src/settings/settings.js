@@ -64,7 +64,7 @@ export function migrateSettings(old) {
   if (!old) return { settings: s, keyMoves };
   if (old.version === 2) {
     Object.assign(s, old);
-    s.profiles = structuredClone(DEFAULT_PROFILES);
+    s.profiles = old.managedProfiles ? { mock: structuredClone(DEFAULT_PROFILES.mock) } : structuredClone(DEFAULT_PROFILES);
     const keyDeletes = [];
     for (const [id, p] of Object.entries(old.profiles || {})) {
       // 0.2.1 的 OpenCode Zen 已改为 OpenCode Go：移除旧配置与旧密钥（文档未说明两者密钥通用）。
@@ -74,7 +74,7 @@ export function migrateSettings(old) {
     // 默认值 v1 → v2：实时翻译默认从 DeepSeek 改为 OpenCode Go。只迁移仍是旧默认值的设置，用户手动选过的保持不变。
     if ((old.defaultsVersion || 1) < 2 && s.liveProfile === 'deepseek') s.liveProfile = DEFAULT_SETTINGS.liveProfile;
     s.defaultsVersion = DEFAULT_SETTINGS.defaultsVersion;
-    for (const k of ['liveProfile', 'regenProfile']) if (!s.profiles[s[k]]) s[k] = DEFAULT_SETTINGS[k];
+    for (const k of ['liveProfile', 'regenProfile']) if (!s.profiles[s[k]]) s[k] = s.profiles[DEFAULT_SETTINGS[k]] ? DEFAULT_SETTINGS[k] : 'mock';
     return { settings: s, keyMoves, keyDeletes };
   }
   for (const k of ['timeoutSec', 'retries', 'defaultTargetLang', 'defaultTone', 'defaultDomains', 'rememberKey', 'cloudConsent']) {
@@ -95,6 +95,14 @@ export function migrateSettings(old) {
   const map = { openai_compatible: keyMoves.find(m => m[0] === 'openai_compatible')?.[1], anthropic: 'claude', mock: 'mock' };
   if (map[old.provider]) s.regenProfile = map[old.provider];
   return { settings: s, keyMoves };
+}
+
+export function removeProfile(s, id) {
+  if (!s.profiles[id] || id === 'mock') return;
+  delete s.profiles[id];
+  s.managedProfiles = true;
+  for (const k of ['liveProfile', 'regenProfile']) if (s[k] === id) s[k] = 'mock';
+  for (const k of Object.keys(s.cloudConsent)) if (k.startsWith(id + '@')) delete s.cloudConsent[k];
 }
 
 const keyName = id => `apiKey:${id}`;
@@ -127,6 +135,11 @@ export async function saveSettings(s) {
   const copy = structuredClone(s);
   for (const p of Object.values(copy.profiles)) delete p.apiKey; // 密钥单独保存
   await messenger.storage.local.set({ settings: copy });
+}
+
+export async function keyRemembered(id) {
+  const name = keyName(id);
+  return Boolean((await messenger.storage.local.get(name))[name]);
 }
 
 export async function getApiKey(profileId) {

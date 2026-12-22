@@ -85,3 +85,41 @@ test('回复时来信中的数字可引用，不算新增事实', () => {
   const issues = checkFacts('同意', 'We confirm order 4711.', { sourceLang: 'zh', targetLang: 'en', reference: 'Our order 4711' });
   assert.equal(issues.length, 0);
 });
+
+test('型号必须完整匹配', () => {
+  for (const changed of ['A123', 'BA12', 'A12-3', 'A12/5', 'A12.1']) {
+    assert.ok(checkFacts('型号A12', changed).some(i => i.type === 'code_missing'), changed);
+  }
+  assert.deepEqual(checkFacts('型号A12', 'Model A12.'), []);
+});
+
+test('小数尺寸允许单位前加空格，数值变更仍提示', () => {
+  assert.deepEqual(checkFacts('长度2.5mm', 'Length 2.5 mm'), []);
+  assert.deepEqual(checkFacts('长度2.5mm', 'Länge 2,5 mm', { targetLang: 'de' }), []);
+  assert.ok(checkFacts('长度2.5mm', 'Length 3 mm').some(i => i.type === 'number_missing'));
+});
+
+test('报价保留金额与币种的对应关系，兼容德文日期和千位符', () => {
+  const src = '2026年11月30日交货，1250.50欧元，运费20美元';
+  const opts = { targetLang: 'de' };
+  assert.deepEqual(checkFacts(src, 'Lieferung am 30.11.2026, EUR1.250,50, Versand 20USD', opts), []);
+  const swapped = checkFacts(src, '30.11.2026, USD 1.250,50, EUR 20', opts);
+  assert.equal(swapped.filter(i => i.type === 'price').length, 2);
+});
+
+test('尺寸、剂量及百分比与原数值配对', () => {
+  assert.deepEqual(checkFacts('5毫米，10毫克，20％', '5 mm, 10mg, 20%'), []);
+  assert.equal(checkFacts('5毫米，10毫克，20％', '10 mm, 5 mg, 20').filter(i => i.type === 'measurement').length, 3);
+});
+
+test('月日颠倒时即使数字集合不变也要提示', () => {
+  const src = '2026年3月4日';
+  assert.deepEqual(checkFacts(src, 'March 4, 2026'), []);
+  assert.ok(checkFacts(src, 'April 3, 2026').some(i => i.type === 'date'));
+  assert.ok(checkFacts(src, '03.04.2026', { targetLang: 'de' }).some(i => i.type === 'date'));
+});
+
+test('新增型号提示复核，回复可引用来信型号', () => {
+  assert.ok(checkFacts('确认', 'Confirmed XH-002').some(i => i.type === 'code_added'));
+  assert.deepEqual(checkFacts('确认', 'Confirmed XH-002', { reference: 'Order XH-002' }), []);
+});

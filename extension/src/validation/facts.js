@@ -18,12 +18,19 @@ const CURRENCIES = [
 // 只看拉丁字母与数字，因此“型号XH-200”这类与汉字紧挨的写法也能识别。
 const CODE_RE = /(?<![A-Za-z0-9])(?=[A-Za-z0-9\-/.]*[A-Za-z])(?=[A-Za-z0-9\-/.]*[0-9])[A-Za-z0-9](?:[A-Za-z0-9\-/.]*[A-Za-z0-9])?(?![A-Za-z0-9])/g;
 
+// 统一紧贴金额的币种写法，避免 USD100 被识别为货号。
+function separateCurrency(text) {
+  return String(text).replace(/\b(USD|EUR|CNY|RMB|GBP|CHF)(?=\d)/g, '$1 ')
+    .replace(/(\d)(USD|EUR|CNY|RMB|GBP|CHF)\b/g, '$1 $2');
+}
+
 export function extractCodes(text) {
   const out = [];
-  for (const m of String(text).matchAll(CODE_RE)) {
+  for (const m of separateCurrency(text).matchAll(CODE_RE)) {
     const s = m[0];
     if (/[㐀-鿿]/.test(s)) continue;           // 中文与数字混排（如“3个”）不是型号
-    if (/^\d+(st|nd|rd|th|mm|cm|ml|kg|g|m|h|x)$/i.test(s)) continue; // 序数与常见单位
+    if (/^\d+(st|nd|rd|th|x|pcs?|sets?|Stk)$/i.test(s)) continue;
+    if (/^\d+(?:\.\d+)?(mm|cm|ml|mg|kg|g|m|l|h)$/i.test(s)) continue;
     if (/^[⟦⟧]/.test(s)) continue;
     out.push(s);
   }
@@ -79,7 +86,9 @@ export function zhNumeralValues(text) {
 }
 
 export function extractNumbers(text, lang) {
-  let t = String(text);
+  let t = separateCurrency(text);
+  // 德文日期中的点不是千位分隔符。
+  if (lang === 'de') t = t.replace(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/g, '$1 $2 $3');
   if (lang === 'en' || lang === 'de') {
     // 英文月份只认首字母大写（避免 “we may” 被当成 5 月）；德语名词本就大写。
     t = t.replace(/\b([A-Za-zäÄ]+)\b/g, (w) => {
@@ -97,7 +106,50 @@ export function extractNumbers(text, lang) {
 }
 
 export function extractCurrencies(text) {
-  return CURRENCIES.filter(c => c.re.test(text)).map(c => c.code);
+  const normalized = separateCurrency(text);
+  return CURRENCIES.filter(c => c.re.test(normalized)).map(c => c.code);
+}
+
+// 比较数值和单位的组合，捕获数字未变但单位或对应关系改变的情况。
+const UNIT_NAMES = { 毫米: 'mm', 厘米: 'cm', 毫升: 'ml', 千克: 'kg', 公斤: 'kg', 克: 'g', 毫克: 'mg', 米: 'm', 升: 'l', '％': '%' };
+function measurements(text, lang) {
+  const values = [];
+  for (const m of text.matchAll(/(?<![A-Za-z\d.,])(\d+(?:[.,]\d+)*)[ \t]*(毫米|厘米|毫升|千克|公斤|毫克|克|米|升|[%％]|(?:mm|cm|ml|mg|kg|g|m|l)(?![a-z\d]))/gi)) {
+    const n = parseNumber(m[1], lang);
+    if (Number.isFinite(n)) values.push(n + ' ' + (UNIT_NAMES[m[2]] || m[2].toLowerCase()));
+  }
+  return values;
+}
+
+// 只比较顺序明确的完整日期，避免猜测 03/04 等短日期。
+function dates(text, lang) {
+  const result = [];
+  for (const m of text.matchAll(/(?<!\d)(\d{4})[-年](\d{1,2})[-月](\d{1,2})日?(?!\d)/g)) {
+    result.push([m[1], +m[2], +m[3]].join('-'));
+  }
+  if (lang === 'de') {
+    for (const m of text.matchAll(/\b(\d{1,2})\.(\d{1,2})\.(\d{4})\b/g)) result.push([m[3], +m[2], +m[1]].join('-'));
+  }
+  if (lang === 'en') {
+    for (const m of text.matchAll(/\b([A-Z][a-z]+) (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})\b/g)) {
+      const month = MONTHS[m[1].toLowerCase()];
+      if (month) result.push([m[3], month, +m[2]].join('-'));
+    }
+  }
+  return result;
+}
+
+function prices(text, lang) {
+  const prices = [];
+  const currency = '(?:USD|EUR|CNY|RMB|GBP|CHF|美元|欧元|人民币|英镑|瑞士法郎|元|[$€£¥￥])';
+  const amount = '(?<![a-z\\d.,])(\\d+(?:[.,]\\d+)*)';
+  const pattern = new RegExp(currency + '[ \\t]*' + amount + '|' + amount + '[ \\t]*' + currency, 'gi');
+  for (const match of separateCurrency(text).matchAll(pattern)) {
+    const n = parseNumber(match[1] ?? match[2], lang);
+    const [code] = extractCurrencies(match[0]);
+    if (code && Number.isFinite(n)) prices.push(code + ' ' + n);
+  }
+  return prices;
 }
 
 function multisetDiff(a, b) {
@@ -120,13 +172,29 @@ export function checkFacts(source, output, { sourceLang = 'zh', targetLang = 'en
   const out = strip(output);
   const refLang = targetLang === 'zh' ? sourceLang : targetLang;
 
-  for (const code of new Set(extractCodes(src))) {
-    if (/^\d/.test(code) && !/\p{L}/u.test(code.replace(/^\d+/, ''))) continue;
-    if (!out.includes(code)) issues.push({ severity: 'error', type: 'code_missing', detail: `型号/货号“${code}”未在结果中原样出现` });
+  const sourceCodes = new Set(extractCodes(src));
+  const outputCodes = new Set(extractCodes(out));
+  const referenceCodes = new Set(extractCodes(strip(reference)));
+  for (const code of sourceCodes) {
+    if (!outputCodes.has(code)) issues.push({ severity: 'error', type: 'code_missing', detail: `型号/货号“${code}”未在结果中原样出现` });
+  }
+  for (const code of outputCodes) {
+    if (!sourceCodes.has(code) && !referenceCodes.has(code)) issues.push({ severity: 'warn', type: 'code_added', detail: '结果中出现新型号或货号“' + code + '”，请核对' });
+  }
+  const missingMeasures = multisetDiff(measurements(src, sourceLang), measurements(out, targetLang));
+  for (const value of new Set(missingMeasures)) {
+    issues.push({ severity: 'warn', type: 'measurement', detail: '请核对原文中的数值和单位 ' + value });
   }
 
   const sNums = extractNumbers(src, sourceLang);
   const oNums = extractNumbers(out, targetLang);
+  const sourceDates = dates(src, sourceLang);
+  const outputDates = dates(out, targetLang);
+  if (sourceDates.length === outputDates.length) {
+    for (const date of new Set(multisetDiff(sourceDates, outputDates))) {
+      issues.push({ severity: 'warn', type: 'date', detail: '请核对原文日期 ' + date + ' 的年月日' });
+    }
+  }
   const uniq = arr => [...new Set(arr)];
   // 数字以单词形式出现也算保留（2 → two/zwei；中文“两个” → 2）。
   const wordsOut = targetLang === 'zh' ? zhNumeralValues(out) : numberWordValues(out, targetLang);
@@ -140,6 +208,10 @@ export function checkFacts(source, output, { sourceLang = 'zh', targetLang = 'en
 
   const sCur = extractCurrencies(src);
   const oCur = extractCurrencies(out);
+  const outputPrices = prices(out, targetLang);
+  for (const price of new Set(multisetDiff(prices(src, sourceLang), outputPrices))) {
+    if (outputPrices.length) issues.push({ severity: 'warn', type: 'price', detail: '请核对原文中的金额和币种 ' + price });
+  }
   for (const c of sCur) if (!oCur.includes(c)) issues.push({ severity: 'warn', type: 'currency', detail: `原文货币 ${c} 在结果中未出现` });
   const refCur = reference ? extractCurrencies(reference) : [];
   for (const c of oCur) if (!sCur.includes(c) && !refCur.includes(c)) issues.push({ severity: 'warn', type: 'currency_added', detail: `结果出现原文没有的货币 ${c}` });
